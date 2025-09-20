@@ -1,0 +1,12 @@
+{
+  "name": "token-src-interface",
+  "version": "1.0.0",
+  "description": "Interface para o Token SRC lastreado em volume de buscas",
+  "scripts": {
+    "dev": "start oracle.html",
+    "build": "echo 'Build completo'"
+  },
+  "keywords": ["token", "blockchain", "defi"],
+  "author": "Seu Nome",
+  "license": "MIT"
+}
