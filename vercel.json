@@ -1,15 +1,9 @@
 {
   "version": 2,
   "builds": [
-    {
-      "src": "oracle.html",
-      "use": "@vercel/static"
-    }
+    { "src": "oracle.html", "use": "@vercel/static" }
   ],
   "routes": [
-    {
-      "src": "/(.*)",
-      "dest": "/oracle.html"
-    }
+    { "src": "/(.*)", "dest": "/oracle.html" }
   ]
 }

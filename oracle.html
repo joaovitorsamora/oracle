@@ -417,7 +417,9 @@
         let signer;
         let contract;
         let connected = false;
-        
+        const BACKEND_URL = "http://localhost:3000"; 
+// ou se hospedar em um VPS/Render/Heroku, troca pela URL pública
+
         // Dados do contrato
         const contractABI = [
             {
@@ -741,9 +743,11 @@ async function triggerOracleUpdate() {
         status.className = 'oracle-status status-processing';
 
         // Chamada real para tua API
-        const response = await fetch('http://localhost:3000/api/trigger-oracle', { 
-            method: 'POST'
-        });
+        const response = await fetch(`${BACKEND_URL}/api/trigger-oracle`, {
+  method: "POST",
+  headers: { "Content-Type": "application/json" }
+});
+
         const data = await response.json();
 
         if (data.success) {
@@ -772,8 +776,8 @@ async function triggerOracleUpdate() {
     status.className = 'oracle-status status-processing';
 
     try {
-        const response = await fetch('http://localhost:3000/api/oracle-status');
-        const data = await response.json();
+        const response = await fetch(`${BACKEND_URL}/api/oracle-status`);
+const data = await response.json();
 
         status.textContent = `Oracle online - Última atualização: ${data.lastUpdate}`;
         status.className = 'oracle-status status-connected';
