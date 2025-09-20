@@ -949,6 +949,56 @@ async function connectWallet() {
                 document.getElementById('oracleStatus').className = 'oracle-status status-disconnected';
             }
         }
+
+        // Configurar abas - FUNÇÃO COMPLETA
+function setupTabs() {
+    const tabs = document.querySelectorAll('.tab');
+    const tabContents = document.querySelectorAll('.tab-content');
+    
+    // Verificar se existem abas
+    if (tabs.length === 0 || tabContents.length === 0) {
+        console.error('Não foram encontradas abas ou conteúdos de aba');
+        return;
+    }
+    
+    tabs.forEach(tab => {
+        tab.addEventListener('click', () => {
+            console.log('Clicou na aba:', tab.getAttribute('data-tab'));
+            
+            // Remover classe active de todas as abas e conteúdos
+            tabs.forEach(t => {
+                t.classList.remove('active');
+                t.style.borderBottom = '2px solid transparent';
+            });
+            
+            tabContents.forEach(c => {
+                c.classList.remove('active');
+                c.style.display = 'none';
+            });
+            
+            // Adicionar classe active à aba clicada
+            tab.classList.add('active');
+            tab.style.borderBottom = '2px solid var(--secondary)';
+            
+            // Mostrar o conteúdo correspondente
+            const tabId = tab.getAttribute('data-tab');
+            const tabContent = document.getElementById(`${tabId}-tab`);
+            
+            if (tabContent) {
+                tabContent.classList.add('active');
+                tabContent.style.display = 'block';
+                console.log('Mostrando aba:', tabId);
+            } else {
+                console.error('Conteúdo da aba não encontrado:', `${tabId}-tab`);
+            }
+        });
+    });
+    
+    // Ativar a primeira aba por padrão
+    if (tabs.length > 0) {
+        tabs[0].click();
+    }
+}
         
         // Polling para atualizar dados periodicamente
         function startDataPolling() {
