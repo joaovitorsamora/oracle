@@ -266,6 +266,14 @@
             border-radius: 5px;
             display: none;
         }
+        
+        .transaction-info {
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #f0f7ff;
+            border-radius: 5px;
+            font-size: 0.9rem;
+        }
     </style>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.ethers.io/lib/ethers-5.7.umd.min.js" type="application/javascript"></script>
@@ -344,6 +352,8 @@
                     Oracle não conectado
                 </div>
                 
+                <div id="transactionInfo" class="transaction-info" style="display: none;"></div>
+                
                 <div class="form-group">
                     <label for="oracleInterval">Intervalo do Oracle (horas):</label>
                     <select id="oracleInterval">
@@ -369,23 +379,19 @@
         </div>
         
         <div class="card">
-            <h2>Conexão com Blockchain</h2>
+            <h2>Conexão com Backend</h2>
             <div class="info-box">
-                <p>Conecte sua carteira para interagir com o contrato do token SRC.</p>
+                <p>Esta interface consome as APIs do backend implantado na Vercel para atualizar os dados do token.</p>
             </div>
             
             <div class="form-group">
-                <label for="networkSelect">Rede Blockchain:</label>
-                <select id="networkSelect">
-                    <option value="bscTestnet">BSC Testnet</option>
-                    <option value="bscMainnet">BSC Mainnet</option>
-                    <option value="localhost">Localhost</option>
-                </select>
+                <label for="backendUrl">URL do Backend:</label>
+                <input type="text" id="backendUrl" placeholder="https://seu-backend.vercel.app" value="https://seu-backend.vercel.app">
             </div>
             
-            <button onclick="connectWallet()" id="connectButton">Conectar Carteira</button>
-            <div id="walletStatus" class="oracle-status status-disconnected">
-                Status: Não conectado
+            <button onclick="testBackendConnection()" id="testBackendButton">Testar Conexão com Backend</button>
+            <div id="backendStatus" class="oracle-status status-disconnected">
+                Backend não testado
             </div>
             
             <div id="errorMessage" class="error-message"></div>
@@ -400,13 +406,13 @@
         <div class="card">
             <h2>Sobre o Token SRC</h2>
             <p>O token SRC é lastreado no volume de buscas de termos específicos na web. Quanto maior o volume de buscas, maior o valor do token.</p>
-            <p>Esta implementação utiliza um oracle Node.js para atualizar automaticamente o volume de buscas diretamente na blockchain.</p>
+            <p>Esta implementação utiliza um backend Node.js na Vercel para atualizar automaticamente o volume de buscas diretamente na blockchain.</p>
             <p>Recursos técnicos:</p>
             <ul style="margin-left: 20px; margin-top: 10px;">
                 <li>Contrato inteligente na BSC</li>
+                <li>Backend serverless na Vercel</li>
                 <li>Oracle com ethers.js para atualizações automáticas</li>
                 <li>Interface web para monitoramento e controle</li>
-                <li>Atualizações em tempo real via Web3</li>
             </ul>
         </div>
     </div>
@@ -417,9 +423,8 @@
         let signer;
         let contract;
         let connected = false;
-        const BACKEND_URL = "http://localhost:3000"; 
-// ou se hospedar em um VPS/Render/Heroku, troca pela URL pública
-
+        let backendUrl = "https://seu-backend.vercel.app"; // URL padrão do backend
+        
         // Dados do contrato
         const contractABI = [
             {
@@ -577,74 +582,60 @@
             }
         }
         
-        // Conectar à carteira
-        async function connectWallet() {
+        // Testar conexão com o backend
+        async function testBackendConnection() {
+            const backendUrl = document.getElementById('backendUrl').value;
+            const statusElement = document.getElementById('backendStatus');
+            const button = document.getElementById('testBackendButton');
+            
+            button.textContent = 'Testando...';
+            button.disabled = true;
+            statusElement.textContent = 'Testando conexão com o backend...';
+            statusElement.className = 'oracle-status status-processing';
+            
             try {
-                // Verificar se o MetaMask está instalado
-                if (typeof window.ethereum === 'undefined') {
-                    showError('MetaMask não está instalado. Por favor, instale a extensão.');
-                    return;
-                }
+                const response = await fetch(`${backendUrl}/api/oracle-status`);
+                const data = await response.json();
                 
-                // Solicitar conexão de conta
-                const accounts = await window.ethereum.request({ 
-                    method: 'eth_requestAccounts' 
-                });
-                
-                // Verificar se o usuário concedeu permissão
-                if (accounts.length === 0) {
-                    showError('Por favor, conceda permissão para acessar suas contas.');
-                    return;
-                }
-                
-                // Configurar provider e signer
-                provider = new ethers.BrowserProvider(window.ethereum);
-                signer = await provider.getSigner();
-                
-                // Configurar contrato se o endereço estiver salvo
-                const contractAddress = localStorage.getItem('srcContractAddress');
-                if (contractAddress && ethers.isAddress(contractAddress)) {
-                    contract = new ethers.Contract(contractAddress, contractABI, signer);
+                if (data.success) {
+                    statusElement.textContent = 'Backend conectado com sucesso!';
+                    statusElement.className = 'oracle-status status-connected';
+                    
+                    // Atualizar a URL do backend
+                    window.backendUrl = backendUrl;
+                    
+                    // Carregar dados do contrato
+                    await loadContractData();
                 } else {
-                    showError('Contrato não configurado. Por favor, adicione o endereço do contrato.');
-                    return;
+                    throw new Error(data.error || 'Erro no backend');
                 }
-                
-                // Atualizar UI
-                const address = await signer.getAddress();
-                document.getElementById('walletStatus').textContent = `Conectado: ${address.substring(0, 8)}...`;
-                document.getElementById('walletStatus').className = 'oracle-status status-connected';
-                document.getElementById('connectButton').textContent = 'Carteira Conectada';
-                document.getElementById('connectButton').disabled = true;
-                
-                connected = true;
-                
-                // Carregar dados do contrato
-                await loadContractData();
-                startDataPolling();
-                
             } catch (error) {
-                console.error('Erro ao conectar carteira:', error);
-                showError('Erro ao conectar carteira: ' + error.message);
+                console.error('Erro ao conectar com backend:', error);
+                statusElement.textContent = 'Erro ao conectar com backend: ' + error.message;
+                statusElement.className = 'oracle-status status-disconnected';
+                showError('Erro ao conectar com backend: ' + error.message);
+            } finally {
+                button.textContent = 'Testar Conexão com Backend';
+                button.disabled = false;
             }
         }
         
-        // Carregar dados do contrato
+        // Carregar dados do contrato do backend
         async function loadContractData() {
-            if (!contract) return;
-            
             try {
-                // Obter dados do contrato
-                const [currentVolume, currentValue, currentSupply] = await Promise.all([
-                    contract.currentSearchVolume(),
-                    contract.getTokenValue(),
-                    contract.totalSupply()
-                ]);
+                const backendUrl = document.getElementById('backendUrl').value;
+                const response = await fetch(`${backendUrl}/api/contract-data`);
+                const data = await response.json();
+                
+                if (!data.success) {
+                    throw new Error(data.error || 'Erro ao carregar dados do contrato');
+                }
                 
                 // Atualizar variáveis locais
-                searchVolume = Number(currentVolume);
-                tokenValue = Number(ethers.formatUnits(currentValue, 18));
-                totalSupply = Number(ethers.formatUnits(currentSupply, 18));
+                searchVolume = data.currentVolume;
+                // Nota: A API atual não retorna tokenValue e totalSupply, então mantenha os valores locais
+                // tokenValue = ...;
+                // totalSupply = ...;
                 
                 // Atualizar UI
                 updateDisplay();
@@ -681,11 +672,6 @@
         
         // Atualizar volume de buscas no contrato
         async function updateSearchVolume() {
-            if (!contract) {
-                showError('Contrato não configurado. Conecte a carteira e adicione o endereço do contrato.');
-                return;
-            }
-            
             try {
                 const newVolume = parseInt(document.getElementById('searchVolumeInput').value);
                 
@@ -699,11 +685,21 @@
                 button.textContent = 'Processando...';
                 button.disabled = true;
                 
-                // Enviar transação
-                const tx = await contract.updateSearchVolume(newVolume);
+                // Enviar transação via backend
+                const backendUrl = document.getElementById('backendUrl').value;
+                const response = await fetch(`${backendUrl}/api/trigger-oracle`, {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json'
+                    },
+                    body: JSON.stringify({ volume: newVolume })
+                });
                 
-                // Aguardar confirmação
-                await tx.wait();
+                const data = await response.json();
+                
+                if (!data.success) {
+                    throw new Error(data.error || 'Erro ao atualizar volume');
+                }
                 
                 // Recarregar dados
                 await loadContractData();
@@ -731,70 +727,96 @@
         }
         
         // Acionar atualização do oracle
-        // Acionar atualização do oracle
-async function triggerOracleUpdate() {
-    try {
-        const button = document.getElementById('oracleButton');
-        const status = document.getElementById('oracleStatus');
-        
-        button.textContent = 'Processando...';
-        button.disabled = true;
-        status.textContent = 'Solicitando atualização do oracle...';
-        status.className = 'oracle-status status-processing';
-
-        // Chamada real para tua API
-        const response = await fetch(`${BACKEND_URL}/api/trigger-oracle`, {
-  method: "POST",
-  headers: { "Content-Type": "application/json" }
-});
-
-        const data = await response.json();
-
-        if (data.success) {
-            status.textContent = 'Oracle acionado com sucesso!';
-            status.className = 'oracle-status status-connected';
-        } else {
-            status.textContent = 'Erro: ' + data.message;
-            status.className = 'oracle-status status-disconnected';
+        async function triggerOracleUpdate() {
+            try {
+                const backendUrl = document.getElementById('backendUrl').value;
+                const button = document.getElementById('oracleButton');
+                const status = document.getElementById('oracleStatus');
+                const transactionInfo = document.getElementById('transactionInfo');
+                
+                button.textContent = 'Processando...';
+                button.disabled = true;
+                status.textContent = 'Solicitando atualização do oracle...';
+                status.className = 'oracle-status status-processing';
+                transactionInfo.style.display = 'none';
+                
+                const response = await fetch(`${backendUrl}/api/trigger-oracle`, {
+                    method: 'POST'
+                });
+                
+                const data = await response.json();
+                
+                if (!data.success) {
+                    throw new Error(data.error || 'Erro ao acionar oracle');
+                }
+                
+                if (data.message && data.message.includes('Mudança insignificante')) {
+                    status.textContent = data.message;
+                    status.className = 'oracle-status status-connected';
+                } else {
+                    status.textContent = 'Oracle acionado com sucesso!';
+                    status.className = 'oracle-status status-connected';
+                    
+                    // Mostrar informações da transação
+                    if (data.txHash) {
+                        transactionInfo.innerHTML = `
+                            <strong>Transação realizada:</strong><br>
+                            Hash: ${data.txHash}<br>
+                            Bloco: ${data.blockNumber || 'pendente'}<br>
+                            Novo volume: ${data.newVolume ? data.newVolume.toLocaleString() : 'N/A'}
+                        `;
+                        transactionInfo.style.display = 'block';
+                    }
+                }
+                
+                // Recarregar dados após alguns segundos (para dar tempo de minerar a transação)
+                setTimeout(() => {
+                    loadContractData();
+                    button.textContent = 'Acionar Atualização do Oracle';
+                    button.disabled = false;
+                }, 10000); // 10 segundos para dar tempo suficiente
+                
+            } catch (error) {
+                console.error('Erro ao acionar oracle:', error);
+                document.getElementById('oracleStatus').textContent = 'Erro ao acionar oracle: ' + error.message;
+                document.getElementById('oracleStatus').className = 'oracle-status status-disconnected';
+                
+                const button = document.getElementById('oracleButton');
+                button.textContent = 'Acionar Atualização do Oracle';
+                button.disabled = false;
+            }
         }
-
-        button.textContent = 'Acionar Atualização do Oracle';
-        button.disabled = false;
-
-    } catch (error) {
-        console.error('Erro ao acionar oracle:', error);
-        status.textContent = 'Erro: ' + error.message;
-        status.className = 'oracle-status status-disconnected';
-    }
-}
-
         
         // Verificar status do oracle
-       async function checkOracleStatus() {
-    const status = document.getElementById('oracleStatus');
-    status.textContent = 'Verificando status do oracle...';
-    status.className = 'oracle-status status-processing';
-
-    try {
-        const response = await fetch(`${BACKEND_URL}/api/oracle-status`);
-const data = await response.json();
-
-        status.textContent = `Oracle online - Última atualização: ${data.lastUpdate}`;
-        status.className = 'oracle-status status-connected';
-    } catch (error) {
-        status.textContent = 'Erro ao verificar status: ' + error.message;
-        status.className = 'oracle-status status-disconnected';
-    }
-}
-
+        async function checkOracleStatus() {
+            try {
+                const backendUrl = document.getElementById('backendUrl').value;
+                const status = document.getElementById('oracleStatus');
+                status.textContent = 'Verificando status do oracle...';
+                status.className = 'oracle-status status-processing';
+                
+                const response = await fetch(`${backendUrl}/api/oracle-status`);
+                const data = await response.json();
+                
+                if (!data.success) {
+                    throw new Error(data.error || 'Erro ao verificar status');
+                }
+                
+                status.textContent = `Oracle online - Endereço: ${data.address.substring(0, 8)}... - Contrato: ${data.contract.substring(0, 8)}...`;
+                status.className = 'oracle-status status-connected';
+                
+            } catch (error) {
+                console.error('Erro ao verificar status do oracle:', error);
+                document.getElementById('oracleStatus').textContent = 'Erro ao verificar status: ' + error.message;
+                document.getElementById('oracleStatus').className = 'oracle-status status-disconnected';
+            }
+        }
         
         // Polling para atualizar dados periodicamente
         function startDataPolling() {
             // Atualizar dados a cada 30 segundos
             setInterval(async () => {
-                if (connected) {
-                    await loadContractData();
-                }
+                await loadContractData();
             }, 30000);
         }
         
@@ -803,16 +825,15 @@ const data = await response.json();
             loadContractAddress();
             updateDisplay();
             
-            // Verificar se MetaMask já está conectado
-            if (typeof window.ethereum !== 'undefined') {
-                window.ethereum.request({ method: 'eth_accounts' })
-                    .then(accounts => {
-                        if (accounts.length > 0) {
-                            // Já conectado, conectar automaticamente
-                            connectWallet();
-                        }
-                    });
+            // Verificar se temos uma URL de backend salva
+            const savedBackendUrl = localStorage.getItem('backendUrl');
+            if (savedBackendUrl) {
+                document.getElementById('backendUrl').value = savedBackendUrl;
+                window.backendUrl = savedBackendUrl;
             }
+            
+            // Iniciar polling de dados
+            startDataPolling();
         });
     </script>
 </body>
