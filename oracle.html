@@ -2,7 +2,6 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Token SRC - Lastreado em Volume de Buscas</title>
     <style>
@@ -207,19 +206,24 @@
             padding: 10px 20px;
             cursor: pointer;
             border-bottom: 2px solid transparent;
+            transition: all 0.3s ease;
         }
         
         .tab.active {
             border-bottom: 2px solid var(--secondary);
             font-weight: bold;
+            color: var(--secondary);
         }
         
         .tab-content {
             display: none;
+            opacity: 0;
+            transition: opacity 0.3s ease;
         }
         
         .tab-content.active {
             display: block;
+            opacity: 1;
         }
         
         .oracle-status {
@@ -287,7 +291,6 @@
     </style>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/ethers@6.15.0/dist/ethers.umd.min.js"></script>
-
 </head>
 <body>
     <div class="container">
@@ -445,207 +448,250 @@
 
     <script>
         // Configurações globais
-let backendUrl = "https://script-oracle-token-src-q8sl.vercel.app";
-let provider;
-let signer;
-let contract;
-let connected = false;
-
-// Dados do contrato - ABI atualizada
-const contractABI = [
-    {
-        "inputs": [
+        let backendUrl = "https://script-oracle-token-src-q8sl.vercel.app";
+        let provider;
+        let signer;
+        let contract;
+        let connected = false;
+        
+        // Dados do contrato - ABI atualizada
+        const contractABI = [
             {
-                "internalType": "uint256",
-                "name": "newVolume",
-                "type": "uint256"
-            }
-        ],
-        "name": "updateSearchVolume",
-        "outputs": [],
-        "stateMutability": "nonpayable",
-        "type": "function"
-    },
-    {
-        "inputs": [],
-        "name": "currentSearchVolume",
-        "outputs": [
-            {
-                "internalType": "uint256",
-                "name": "",
-                "type": "uint256"
-            }
-        ],
-        "stateMutability": "view",
-        "type": "function"
-    },
-    {
-        "inputs": [],
-        "name": "getTokenValue",
-        "outputs": [
-            {
-                "internalType": "uint256",
-                "name": "",
-                "type": "uint256"
-            }
-        ],
-        "stateMutability": "view",
-        "type": "function"
-    },
-    {
-        "inputs": [],
-        "name": "totalSupply",
-        "outputs": [
-            {
-                "internalType": "uint256",
-                "name": "",
-                "type": "uint256"
-            }
-        ],
-        "stateMutability": "view",
-        "type": "function"
-    },
-    // Função mint - adicionada ao ABI
-    {
-        "inputs": [
-            {
-                "internalType": "address",
-                "name": "to",
-                "type": "address"
+                "inputs": [
+                    {
+                        "internalType": "uint256",
+                        "name": "newVolume",
+                        "type": "uint256"
+                    }
+                ],
+                "name": "updateSearchVolume",
+                "outputs": [],
+                "stateMutability": "nonpayable",
+                "type": "function"
             },
             {
-                "internalType": "uint256",
-                "name": "amount",
-                "type": "uint256"
-            }
-        ],
-        "name": "mintTokens",
-        "outputs": [],
-        "stateMutability": "nonpayable",
-        "type": "function"
-    }
-];
-
-const contractAddress = "0xCC06dde625E977D266A78e8164776ADe30a81EF7";
-
-// Dados para o gráfico
-let valueHistory = [
-    { time: '20:00', value: 0.10 },
-    { time: '20:10', value: 0.20 },
-    { time: '20:20', value: 0.40 },
-    { time: '20:25', value: 0.60 }
-];
-
-let searchVolume = 500000;
-let tokenValue = 0.60;
-let totalSupply = 1000000;
-
-// Inicializar gráfico
-const ctx = document.getElementById('valueChart').getContext('2d');
-const valueChart = new Chart(ctx, {
-    type: 'line',
-    data: {
-        labels: valueHistory.map(item => item.time),
-        datasets: [{
-            label: 'Valor do Token (USD)',
-            data: valueHistory.map(item => item.value),
-            borderColor: '#3498db',
-            backgroundColor: 'rgba(52, 152, 219, 0.1)',
-            borderWidth: 2,
-            fill: true,
-            tension: 0.3
-        }]
-    },
-    options: {
-        responsive: true,
-        maintainAspectRatio: false,
-        plugins: {
-            legend: {
-                display: false
+                "inputs": [],
+                "name": "currentSearchVolume",
+                "outputs": [
+                    {
+                        "internalType": "uint256",
+                        "name": "",
+                        "type": "uint256"
+                    }
+                ],
+                "stateMutability": "view",
+                "type": "function"
             },
-            tooltip: {
-                mode: 'index',
-                intersect: false
+            {
+                "inputs": [],
+                "name": "getTokenValue",
+                "outputs": [
+                    {
+                        "internalType": "uint256",
+                        "name": "",
+                        "type": "uint256"
+                    }
+                ],
+                "stateMutability": "view",
+                "type": "function"
+            },
+            {
+                "inputs": [],
+                "name": "totalSupply",
+                "outputs": [
+                    {
+                        "internalType": "uint256",
+                        "name": "",
+                        "type": "uint256"
+                    }
+                ],
+                "stateMutability": "view",
+                "type": "function"
+            },
+            // Função mint - adicionada ao ABI
+            {
+                "inputs": [
+                    {
+                        "internalType": "address",
+                        "name": "to",
+                        "type": "address"
+                    },
+                    {
+                        "internalType": "uint256",
+                        "name": "amount",
+                        "type": "uint256"
+                    }
+                ],
+                "name": "mintTokens",
+                "outputs": [],
+                "stateMutability": "nonpayable",
+                "type": "function"
             }
-        },
-        scales: {
-            y: {
-                beginAtZero: false,
-                min: 0.05,
-                title: {
-                    display: true,
-                    text: 'Valor (USD)'
+        ];
+        
+        const contractAddress = "0xCC06dde625E977D266A78e8164776ADe30a81EF7";
+        
+        // Dados para o gráfico
+        let valueHistory = [
+            { time: '20:00', value: 0.10 },
+            { time: '20:10', value: 0.20 },
+            { time: '20:20', value: 0.40 },
+            { time: '20:25', value: 0.60 }
+        ];
+        
+        let searchVolume = 500000;
+        let tokenValue = 0.60;
+        let totalSupply = 1000000;
+        
+        // Inicializar gráfico
+        const ctx = document.getElementById('valueChart').getContext('2d');
+        const valueChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: valueHistory.map(item => item.time),
+                datasets: [{
+                    label: 'Valor do Token (USD)',
+                    data: valueHistory.map(item => item.value),
+                    borderColor: '#3498db',
+                    backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        mode: 'index',
+                        intersect: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: false,
+                        min: 0.05,
+                        title: {
+                            display: true,
+                            text: 'Valor (USD)'
+                        }
+                    }
+                }
+            }
+        });
+
+        // Função para configurar a navegação por abas
+        function setupTabs() {
+            const tabs = document.querySelectorAll('.tab');
+            const tabContents = document.querySelectorAll('.tab-content');
+            
+            tabs.forEach(tab => {
+                tab.addEventListener('click', () => {
+                    // Remover classe active de todas as abas
+                    tabs.forEach(t => t.classList.remove('active'));
+                    tabContents.forEach(c => c.classList.remove('active'));
+                    
+                    // Adicionar classe active à aba clicada
+                    tab.classList.add('active');
+                    
+                    // Mostrar o conteúdo correspondente
+                    const tabId = tab.getAttribute('data-tab');
+                    document.getElementById(`${tabId}-tab`).classList.add('active');
+                });
+            });
+        }
+
+        // Mostrar mensagem de erro
+        function showError(message) {
+            const errorElement = document.getElementById('errorMessage');
+            errorElement.textContent = message;
+            errorElement.style.display = 'block';
+            
+            // Ocultar após 5 segundos
+            setTimeout(() => {
+                errorElement.style.display = 'none';
+            }, 5000);
+        }
+
+        // Mostrar mensagem de sucesso
+        function showSuccess(message) {
+            const successElement = document.getElementById('mintSuccess');
+            successElement.textContent = message;
+            successElement.style.display = 'block';
+            
+            // Ocultar após 5 segundos
+            setTimeout(() => {
+                successElement.style.display = 'none';
+            }, 5000);
+        }
+        
+        // Conectar à carteira MetaMask
+        async function connectWallet() {
+            try {
+                // Verificar se o MetaMask está instalado
+                if (typeof window.ethereum === 'undefined') {
+                    showError('MetaMask não está instalado. Por favor, instale a extensão.');
+                    return;
+                }
+                
+                console.log('MetaMask detectado, solicitando conexão...');
+                
+                // Solicitar conexão de conta
+                const accounts = await window.ethereum.request({ 
+                    method: 'eth_requestAccounts' 
+                });
+                
+                console.log('Contas recebidas:', accounts);
+                
+                // Verificar se o usuário concedeu permissão
+                if (accounts.length === 0) {
+                    showError('Por favor, conceda permissão para acessar suas contas.');
+                    return;
+                }
+                
+                // Configurar provider e signer
+                provider = new ethers.BrowserProvider(window.ethereum);
+                signer = await provider.getSigner();
+                
+                // Obter endereço conectado
+                const address = await signer.getAddress();
+                console.log('Conectado com o endereço:', address);
+                
+                // Configurar contrato
+                contract = new ethers.Contract(contractAddress, contractABI, signer);
+                
+                // Atualizar UI
+                document.getElementById('walletStatus').textContent = `Conectado: ${address.substring(0, 8)}...`;
+                document.getElementById('walletStatus').className = 'oracle-status status-connected';
+                document.getElementById('connectButton').textContent = 'Carteira Conectada';
+                document.getElementById('connectButton').disabled = true;
+                
+                // Preencher endereço de destino para mint
+                document.getElementById('mintAddress').value = address;
+                
+                connected = true;
+                
+                console.log('Carteira conectada com sucesso!');
+                
+                // Carregar dados do contrato
+                await loadContractData();
+                
+            } catch (error) {
+                console.error('Erro ao conectar carteira:', error);
+                
+                // Verificar se o usuário rejeitou a conexão
+                if (error.code === 4001) {
+                    showError('Você rejeitou a conexão com a MetaMask.');
+                } else {
+                    showError('Erro ao conectar carteira: ' + error.message);
                 }
             }
         }
-    }
-});
-
-// Conectar à carteira MetaMask - FUNÇÃO CORRIGIDA para Ethers v6
-async function connectWallet() {
-    try {
-        // Verificar se o MetaMask está instalado
-        if (typeof window.ethereum === 'undefined') {
-            showError('MetaMask não está instalado. Por favor, instale a extensão.');
-            return;
-        }
         
-        console.log('MetaMask detectado, solicitando conexão...');
-        
-        // Solicitar conexão de conta
-        const accounts = await window.ethereum.request({ 
-            method: 'eth_requestAccounts' 
-        });
-        
-        console.log('Contas recebidas:', accounts);
-        
-        // Verificar se o usuário concedeu permissão
-        if (accounts.length === 0) {
-            showError('Por favor, conceda permissão para acessar suas contas.');
-            return;
-        }
-        
-        // Configurar provider e signer - FORMA CORRETA para ethers v6
-        provider = new ethers.BrowserProvider(window.ethereum);
-        signer = await provider.getSigner();
-        
-        // Obter endereço conectado
-        const address = await signer.getAddress();
-        console.log('Conectado com o endereço:', address);
-        
-        // Configurar contrato
-        contract = new ethers.Contract(contractAddress, contractABI, signer);
-        
-        // Atualizar UI
-        document.getElementById('walletStatus').textContent = `Conectado: ${address.substring(0, 8)}...`;
-        document.getElementById('walletStatus').className = 'oracle-status status-connected';
-        document.getElementById('connectButton').textContent = 'Carteira Conectada';
-        document.getElementById('connectButton').disabled = true;
-        
-        // Preencher endereço de destino para mint
-        document.getElementById('mintAddress').value = address;
-        
-        connected = true;
-        
-        console.log('Carteira conectada com sucesso!');
-        
-        // Carregar dados do contrato
-        await loadContractData();
-        
-    } catch (error) {
-        console.error('Erro ao conectar carteira:', error);
-        
-        // Verificar se o usuário rejeitou a conexão
-        if (error.code === 4001) {
-            showError('Você rejeitou a conexão com a MetaMask.');
-        } else {
-            showError('Erro ao conectar carteira: ' + error.message);
-        }
-    }
-}
-
-// Restante do código permanece igual...
-// [Mantenha todas as outras funções como estão]
         // Testar conexão com o backend
         async function testBackendConnection() {
             const backendUrl = document.getElementById('backendUrl').value;
@@ -702,7 +748,8 @@ async function connectWallet() {
                 // Se estiver conectado à carteira, carregar o supply total do contrato
                 if (connected && contract) {
                     try {
-                        totalSupply = Number(ethers.utils.formatEther(await contract.totalSupply()));
+                        const supply = await contract.totalSupply();
+                        totalSupply = Number(ethers.formatUnits(supply, 18));
                     } catch (e) {
                         console.error('Erro ao carregar supply total:', e);
                     }
@@ -792,7 +839,7 @@ async function connectWallet() {
             }
         }
         
-        // Cunhar tokens - NOVA FUNÇÃO
+        // Cunhar tokens
         async function mintTokens() {
             if (!connected || !contract) {
                 showError('Conecte sua carteira primeiro para cunhar tokens');
@@ -808,7 +855,7 @@ async function connectWallet() {
                     return;
                 }
                 
-                if (!toAddress || !ethers.utils.isAddress(toAddress)) {
+                if (!toAddress || !ethers.isAddress(toAddress)) {
                     showError('Por favor, insira um endereço de destino válido');
                     return;
                 }
@@ -822,7 +869,7 @@ async function connectWallet() {
                 status.className = 'oracle-status status-processing';
                 
                 // Converter quantidade para wei (assumindo 18 decimais)
-                const amountWei = ethers.utils.parseEther(amount.toString());
+                const amountWei = ethers.parseEther(amount.toString());
                 
                 // Enviar transação de mint
                 const tx = await contract.mintTokens(toAddress, amountWei);
@@ -912,7 +959,7 @@ async function connectWallet() {
                     loadContractData();
                     button.textContent = 'Acionar Atualização do Oracle';
                     button.disabled = false;
-                }, 10000); // 10 segundos para dar tempo suficiente
+                }, 10000);
                 
             } catch (error) {
                 console.error('Erro ao acionar oracle:', error);
@@ -949,56 +996,6 @@ async function connectWallet() {
                 document.getElementById('oracleStatus').className = 'oracle-status status-disconnected';
             }
         }
-
-        // Configurar abas - FUNÇÃO COMPLETA
-function setupTabs() {
-    const tabs = document.querySelectorAll('.tab');
-    const tabContents = document.querySelectorAll('.tab-content');
-    
-    // Verificar se existem abas
-    if (tabs.length === 0 || tabContents.length === 0) {
-        console.error('Não foram encontradas abas ou conteúdos de aba');
-        return;
-    }
-    
-    tabs.forEach(tab => {
-        tab.addEventListener('click', () => {
-            console.log('Clicou na aba:', tab.getAttribute('data-tab'));
-            
-            // Remover classe active de todas as abas e conteúdos
-            tabs.forEach(t => {
-                t.classList.remove('active');
-                t.style.borderBottom = '2px solid transparent';
-            });
-            
-            tabContents.forEach(c => {
-                c.classList.remove('active');
-                c.style.display = 'none';
-            });
-            
-            // Adicionar classe active à aba clicada
-            tab.classList.add('active');
-            tab.style.borderBottom = '2px solid var(--secondary)';
-            
-            // Mostrar o conteúdo correspondente
-            const tabId = tab.getAttribute('data-tab');
-            const tabContent = document.getElementById(`${tabId}-tab`);
-            
-            if (tabContent) {
-                tabContent.classList.add('active');
-                tabContent.style.display = 'block';
-                console.log('Mostrando aba:', tabId);
-            } else {
-                console.error('Conteúdo da aba não encontrado:', `${tabId}-tab`);
-            }
-        });
-    });
-    
-    // Ativar a primeira aba por padrão
-    if (tabs.length > 0) {
-        tabs[0].click();
-    }
-}
         
         // Polling para atualizar dados periodicamente
         function startDataPolling() {
@@ -1010,6 +1007,9 @@ function setupTabs() {
         
         // Inicializar a página
         window.addEventListener('load', () => {
+            // Configurar abas
+            setupTabs();
+            
             updateDisplay();
             
             // Adicionar evento de clique para conectar carteira
