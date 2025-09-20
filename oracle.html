@@ -2,8 +2,7 @@
 <html lang="pt-BR">
 <head>
     <meta charset="UTF-8">
-    <script src="https://cdn.jsdelivr.net/npm/ethers@6.15.0/dist/ethers.umd.min.js"></script>
-
+    
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Token SRC - Lastreado em Volume de Buscas</title>
     <style>
@@ -287,7 +286,8 @@
         }
     </style>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
-    <script src="https://cdn.ethers.io/lib/ethers-5.7.umd.min.js" type="application/javascript"></script>
+    <script src="https://cdn.jsdelivr.net/npm/ethers@6.15.0/dist/ethers.umd.min.js"></script>
+
 </head>
 <body>
     <div class="container">
@@ -444,14 +444,13 @@
     </div>
 
     <script>
-        // Configurações globais
         let backendUrl = "https://script-oracle-token-src-q8sl.vercel.app";
         let provider;
         let signer;
         let contract;
         let connected = false;
         
-        // Dados do contrato - ABI atualizada com função mint
+        // Dados do contrato - ABI atualizada
         const contractABI = [
             {
                 "inputs": [
@@ -523,26 +522,6 @@
                 "outputs": [],
                 "stateMutability": "nonpayable",
                 "type": "function"
-            },
-            // Função balanceOf para verificar saldo
-            {
-                "inputs": [
-                    {
-                        "internalType": "address",
-                        "name": "account",
-                        "type": "address"
-                    }
-                ],
-                "name": "balanceOf",
-                "outputs": [
-                    {
-                        "internalType": "uint256",
-                        "name": "",
-                        "type": "uint256"
-                    }
-                ],
-                "stateMutability": "view",
-                "type": "function"
             }
         ];
         
@@ -601,75 +580,68 @@
             }
         });
         
-        // Configurar abas
-        document.querySelectorAll('.tab').forEach(tab => {
-            tab.addEventListener('click', () => {
-                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
-                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
-                
-                tab.classList.add('active');
-                document.getElementById(`${tab.dataset.tab}-tab`).classList.add('active');
-            });
-        });
-        
-        // Mostrar mensagem de erro
-        function showError(message) {
-            const errorElement = document.getElementById('errorMessage');
-            errorElement.textContent = message;
-            errorElement.style.display = 'block';
-            
-            // Ocultar após 5 segundos
-            setTimeout(() => {
-                errorElement.style.display = 'none';
-            }, 5000);
-        }
-        
-        // Mostrar mensagem de sucesso
-        function showSuccess(message) {
-            const successElement = document.getElementById('mintSuccess');
-            successElement.textContent = message;
-            successElement.style.display = 'block';
-            
-            // Ocultar após 5 segundos
-            setTimeout(() => {
-                successElement.style.display = 'none';
-            }, 5000);
-        }
-        
-        // Conectar à carteira MetaMask
+        // Conectar à carteira MetaMask - FUNÇÃO CORRIGIDA
         async function connectWallet() {
             try {
+                // Verificar se o MetaMask está instalado
                 if (typeof window.ethereum === 'undefined') {
                     showError('MetaMask não está instalado. Por favor, instale a extensão.');
                     return;
                 }
+                
+                console.log('MetaMask detectado, solicitando conexão...');
                 
                 // Solicitar conexão de conta
                 const accounts = await window.ethereum.request({ 
                     method: 'eth_requestAccounts' 
                 });
                 
-                // Configurar provider e signer
+                console.log('Contas recebidas:', accounts);
+                
+                // Verificar se o usuário concedeu permissão
+                if (accounts.length === 0) {
+                    showError('Por favor, conceda permissão para acessar suas contas.');
+                    return;
+                }
+                
+                // Configurar provider e signer - FORMA CORRETA para ethers v5
                 provider = new ethers.providers.Web3Provider(window.ethereum);
                 signer = provider.getSigner();
+                
+                // Obter endereço conectado
+                const address = await signer.getAddress();
+                console.log('Conectado com o endereço:', address);
                 
                 // Configurar contrato
                 contract = new ethers.Contract(contractAddress, contractABI, signer);
                 
-                // Preencher endereço de destino com o endereço conectado
-                const userAddress = await signer.getAddress();
-                document.getElementById('mintAddress').value = userAddress;
+                // Atualizar UI
+                document.getElementById('walletStatus').textContent = `Conectado: ${address.substring(0, 8)}...`;
+                document.getElementById('walletStatus').className = 'oracle-status status-connected';
+                document.getElementById('connectButton').textContent = 'Carteira Conectada';
+                document.getElementById('connectButton').disabled = true;
+                
+                // Preencher endereço de destino para mint
+                document.getElementById('mintAddress').value = address;
                 
                 connected = true;
                 
-                console.log('Carteira conectada:', userAddress);
+                console.log('Carteira conectada com sucesso!');
+                
+                // Carregar dados do contrato
+                await loadContractData();
                 
             } catch (error) {
                 console.error('Erro ao conectar carteira:', error);
-                showError('Erro ao conectar carteira: ' + error.message);
+                
+                // Verificar se o usuário rejeitou a conexão
+                if (error.code === 4001) {
+                    showError('Você rejeitou a conexão com a MetaMask.');
+                } else {
+                    showError('Erro ao conectar carteira: ' + error.message);
+                }
             }
         }
-        
         // Testar conexão com o backend
         async function testBackendConnection() {
             const backendUrl = document.getElementById('backendUrl').value;
