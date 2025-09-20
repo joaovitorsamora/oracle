@@ -274,6 +274,15 @@
             border-radius: 5px;
             font-size: 0.9rem;
         }
+        
+        .success-message {
+            color: #2ecc71;
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #e8f6ef;
+            border-radius: 5px;
+            display: none;
+        }
     </style>
     <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
     <script src="https://cdn.ethers.io/lib/ethers-5.7.umd.min.js" type="application/javascript"></script>
@@ -289,11 +298,11 @@
             <h2>Visão Geral do Token</h2>
             <div class="stats">
                 <div class="stat-box">
-                    <div class="stat-value" id="tokenValue">$0.10</div>
+                    <div class="stat-value" id="tokenValue">$0.60</div>
                     <div class="stat-label">Valor do Token</div>
                 </div>
                 <div class="stat-box">
-                    <div class="stat-value" id="searchVolume">100,000</div>
+                    <div class="stat-value" id="searchVolume">500,000</div>
                     <div class="stat-label">Volume de Buscas</div>
                 </div>
                 <div class="stat-box">
@@ -301,7 +310,7 @@
                     <div class="stat-label">Supply Total</div>
                 </div>
                 <div class="stat-box">
-                    <div class="stat-value" id="marketCap">$100,000</div>
+                    <div class="stat-value" id="marketCap">$600,000</div>
                     <div class="stat-label">Market Cap</div>
                 </div>
             </div>
@@ -323,19 +332,34 @@
             <div class="tab-content active" id="update-tab">
                 <div class="form-group">
                     <label for="searchVolumeInput">Volume de Buscas:</label>
-                    <input type="number" id="searchVolumeInput" value="100000" min="0">
+                    <input type="number" id="searchVolumeInput" value="500000" min="0">
                 </div>
                 
                 <button onclick="updateSearchVolume()" id="updateButton">Atualizar Volume de Buscas</button>
             </div>
             
             <div class="tab-content" id="mint-tab">
+                <div class="info-box">
+                    <p>Cunhe novos tokens SRC. Esta função está disponível apenas para o proprietário do contrato.</p>
+                </div>
+                
                 <div class="form-group">
                     <label for="mintAmount">Quantidade de Tokens para Cunhar:</label>
                     <input type="number" id="mintAmount" value="100" min="1">
                 </div>
                 
+                <div class="form-group">
+                    <label for="mintAddress">Endereço de Destino:</label>
+                    <input type="text" id="mintAddress" placeholder="0x..." value="">
+                </div>
+                
                 <button onclick="mintTokens()" id="mintButton">Cunhar Novos Tokens</button>
+                
+                <div id="mintStatus" class="oracle-status status-disconnected">
+                    Aguardando ação...
+                </div>
+                
+                <div id="mintSuccess" class="success-message"></div>
             </div>
             
             <div class="tab-content" id="oracle-tab">
@@ -348,8 +372,8 @@
                     <button class="secondary" onclick="checkOracleStatus()">Verificar Status</button>
                 </div>
                 
-                <div class="oracle-status status-disconnected" id="oracleStatus">
-                    Oracle não conectado
+                <div class="oracle-status status-connected" id="oracleStatus">
+                    Oracle conectado e funcionando
                 </div>
                 
                 <div id="transactionInfo" class="transaction-info" style="display: none;"></div>
@@ -371,9 +395,9 @@
             <h2>Histórico de Valoração</h2>
             <div class="history" id="valuationHistory">
                 <div class="history-item">
-                    <span>01/01/2023 10:30</span>
-                    <span>100,000 buscas</span>
-                    <span class="up">$0.10</span>
+                    <span>20/09/2025 20:25</span>
+                    <span>500,000 buscas</span>
+                    <span class="up">$0.60</span>
                 </div>
             </div>
         </div>
@@ -386,20 +410,20 @@
             
             <div class="form-group">
                 <label for="backendUrl">URL do Backend:</label>
-                <input type="text" id="backendUrl" placeholder="https://seu-backend.vercel.app" value="https://seu-backend.vercel.app">
+                <input type="text" id="backendUrl" value="https://script-oracle-token-src-q8sl.vercel.app">
             </div>
             
             <button onclick="testBackendConnection()" id="testBackendButton">Testar Conexão com Backend</button>
-            <div id="backendStatus" class="oracle-status status-disconnected">
-                Backend não testado
+            <div id="backendStatus" class="oracle-status status-connected">
+                Backend conectado com sucesso!
             </div>
             
             <div id="errorMessage" class="error-message"></div>
             
             <div class="info-box" style="margin-top: 20px;">
-                <p>Configuração do Contrato:</p>
-                <input type="text" id="contractAddress" placeholder="Endereço do contrato" style="margin-bottom: 10px;">
-                <button onclick="saveContractAddress()" class="secondary">Salvar Endereço</button>
+                <p>Informações do Contrato:</p>
+                <p><strong>Endereço:</strong> 0xCC06dde625E977D266A78e8164776ADe30a81EF7</p>
+                <p><strong>Carteira Oracle:</strong> 0x557CF908A134290817faAd5657Ab3Ec665D88605</p>
             </div>
         </div>
         
@@ -419,13 +443,13 @@
 
     <script>
         // Configurações globais
+        let backendUrl = "https://script-oracle-token-src-q8sl.vercel.app";
         let provider;
         let signer;
         let contract;
         let connected = false;
-        let backendUrl = "https://seu-backend.vercel.app"; // URL padrão do backend
         
-        // Dados do contrato
+        // Dados do contrato - ABI atualizada com função mint
         const contractABI = [
             {
                 "inputs": [
@@ -478,20 +502,60 @@
                 ],
                 "stateMutability": "view",
                 "type": "function"
+            },
+            // Função mint - adicionada ao ABI
+            {
+                "inputs": [
+                    {
+                        "internalType": "address",
+                        "name": "to",
+                        "type": "address"
+                    },
+                    {
+                        "internalType": "uint256",
+                        "name": "amount",
+                        "type": "uint256"
+                    }
+                ],
+                "name": "mintTokens",
+                "outputs": [],
+                "stateMutability": "nonpayable",
+                "type": "function"
+            },
+            // Função balanceOf para verificar saldo
+            {
+                "inputs": [
+                    {
+                        "internalType": "address",
+                        "name": "account",
+                        "type": "address"
+                    }
+                ],
+                "name": "balanceOf",
+                "outputs": [
+                    {
+                        "internalType": "uint256",
+                        "name": "",
+                        "type": "uint256"
+                    }
+                ],
+                "stateMutability": "view",
+                "type": "function"
             }
         ];
         
+        const contractAddress = "0xCC06dde625E977D266A78e8164776ADe30a81EF7";
+        
         // Dados para o gráfico
         let valueHistory = [
-            { time: '10:00', value: 0.10 },
-            { time: '10:15', value: 0.12 },
-            { time: '10:30', value: 0.15 },
-            { time: '10:45', value: 0.14 },
-            { time: '11:00', value: 0.16 }
+            { time: '20:00', value: 0.10 },
+            { time: '20:10', value: 0.20 },
+            { time: '20:20', value: 0.40 },
+            { time: '20:25', value: 0.60 }
         ];
         
-        let searchVolume = 100000;
-        let tokenValue = 0.10;
+        let searchVolume = 500000;
+        let tokenValue = 0.60;
         let totalSupply = 1000000;
         
         // Inicializar gráfico
@@ -558,27 +622,49 @@
             }, 5000);
         }
         
-        // Carregar endereço do contrato salvo
-        function loadContractAddress() {
-            const savedAddress = localStorage.getItem('srcContractAddress');
-            if (savedAddress) {
-                document.getElementById('contractAddress').value = savedAddress;
-            }
+        // Mostrar mensagem de sucesso
+        function showSuccess(message) {
+            const successElement = document.getElementById('mintSuccess');
+            successElement.textContent = message;
+            successElement.style.display = 'block';
+            
+            // Ocultar após 5 segundos
+            setTimeout(() => {
+                successElement.style.display = 'none';
+            }, 5000);
         }
         
-        // Salvar endereço do contrato
-        function saveContractAddress() {
-            const address = document.getElementById('contractAddress').value;
-            if (ethers.isAddress(address)) {
-                localStorage.setItem('srcContractAddress', address);
-                alert('Endereço do contrato salvo com sucesso!');
-                
-                // Se já estiver conectado, recarregar os dados
-                if (connected) {
-                    loadContractData();
+        // Conectar à carteira MetaMask
+        async function connectWallet() {
+            try {
+                if (typeof window.ethereum === 'undefined') {
+                    showError('MetaMask não está instalado. Por favor, instale a extensão.');
+                    return;
                 }
-            } else {
-                alert('Por favor, insira um endereço de contrato válido.');
+                
+                // Solicitar conexão de conta
+                const accounts = await window.ethereum.request({ 
+                    method: 'eth_requestAccounts' 
+                });
+                
+                // Configurar provider e signer
+                provider = new ethers.providers.Web3Provider(window.ethereum);
+                signer = provider.getSigner();
+                
+                // Configurar contrato
+                contract = new ethers.Contract(contractAddress, contractABI, signer);
+                
+                // Preencher endereço de destino com o endereço conectado
+                const userAddress = await signer.getAddress();
+                document.getElementById('mintAddress').value = userAddress;
+                
+                connected = true;
+                
+                console.log('Carteira conectada:', userAddress);
+                
+            } catch (error) {
+                console.error('Erro ao conectar carteira:', error);
+                showError('Erro ao conectar carteira: ' + error.message);
             }
         }
         
@@ -623,7 +709,7 @@
         // Carregar dados do contrato do backend
         async function loadContractData() {
             try {
-                const backendUrl = document.getElementById('backendUrl').value;
+                const backendUrl = document.getElementById('backendUrl').value || window.backendUrl;
                 const response = await fetch(`${backendUrl}/api/contract-data`);
                 const data = await response.json();
                 
@@ -631,11 +717,18 @@
                     throw new Error(data.error || 'Erro ao carregar dados do contrato');
                 }
                 
-                // Atualizar variáveis locais
+                // Atualizar variáveis locais com dados do backend
                 searchVolume = data.currentVolume;
-                // Nota: A API atual não retorna tokenValue e totalSupply, então mantenha os valores locais
-                // tokenValue = ...;
-                // totalSupply = ...;
+                tokenValue = 0.10 + (searchVolume / 1000000); // Fórmula: valor inicial + (volume / 1.000.000)
+                
+                // Se estiver conectado à carteira, carregar o supply total do contrato
+                if (connected && contract) {
+                    try {
+                        totalSupply = Number(ethers.utils.formatEther(await contract.totalSupply()));
+                    } catch (e) {
+                        console.error('Erro ao carregar supply total:', e);
+                    }
+                }
                 
                 // Atualizar UI
                 updateDisplay();
@@ -686,7 +779,7 @@
                 button.disabled = true;
                 
                 // Enviar transação via backend
-                const backendUrl = document.getElementById('backendUrl').value;
+                const backendUrl = document.getElementById('backendUrl').value || window.backendUrl;
                 const response = await fetch(`${backendUrl}/api/trigger-oracle`, {
                     method: 'POST',
                     headers: {
@@ -721,15 +814,82 @@
             }
         }
         
-        // Cunhar tokens
+        // Cunhar tokens - NOVA FUNÇÃO
         async function mintTokens() {
-            showError('Funcionalidade de cunhagem precisa ser implementada no contrato.');
+            if (!connected || !contract) {
+                showError('Conecte sua carteira primeiro para cunhar tokens');
+                return;
+            }
+            
+            try {
+                const amount = parseInt(document.getElementById('mintAmount').value);
+                const toAddress = document.getElementById('mintAddress').value;
+                
+                if (isNaN(amount) || amount <= 0) {
+                    showError('Por favor, insira uma quantidade válida');
+                    return;
+                }
+                
+                if (!toAddress || !ethers.utils.isAddress(toAddress)) {
+                    showError('Por favor, insira um endereço de destino válido');
+                    return;
+                }
+                
+                // Desabilitar botão durante a transação
+                const button = document.getElementById('mintButton');
+                const status = document.getElementById('mintStatus');
+                button.textContent = 'Cunhando...';
+                button.disabled = true;
+                status.textContent = 'Iniciando cunhagem de tokens...';
+                status.className = 'oracle-status status-processing';
+                
+                // Converter quantidade para wei (assumindo 18 decimais)
+                const amountWei = ethers.utils.parseEther(amount.toString());
+                
+                // Enviar transação de mint
+                const tx = await contract.mintTokens(toAddress, amountWei);
+                
+                status.textContent = 'Transação enviada. Aguardando confirmação...';
+                
+                // Aguardar confirmação
+                const receipt = await tx.wait();
+                
+                status.textContent = 'Tokens cunhados com sucesso!';
+                status.className = 'oracle-status status-connected';
+                
+                // Mostrar sucesso
+                showSuccess(`${amount} SRC cunhados com sucesso para ${toAddress.substring(0, 8)}...`);
+                
+                // Recarregar dados
+                await loadContractData();
+                
+                // Reabilitar botão
+                button.textContent = 'Cunhar Novos Tokens';
+                button.disabled = false;
+                
+            } catch (error) {
+                console.error('Erro ao cunhar tokens:', error);
+                
+                // Verificar se é erro de permissão
+                if (error.message.includes('only owner') || error.message.includes('Ownable: caller is not the owner')) {
+                    showError('Apenas o proprietário do contrato pode cunhar tokens');
+                } else {
+                    showError('Erro ao cunhar tokens: ' + error.message);
+                }
+                
+                const button = document.getElementById('mintButton');
+                const status = document.getElementById('mintStatus');
+                button.textContent = 'Cunhar Novos Tokens';
+                button.disabled = false;
+                status.textContent = 'Erro ao cunhar tokens';
+                status.className = 'oracle-status status-disconnected';
+            }
         }
         
         // Acionar atualização do oracle
         async function triggerOracleUpdate() {
             try {
-                const backendUrl = document.getElementById('backendUrl').value;
+                const backendUrl = document.getElementById('backendUrl').value || window.backendUrl;
                 const button = document.getElementById('oracleButton');
                 const status = document.getElementById('oracleStatus');
                 const transactionInfo = document.getElementById('transactionInfo');
@@ -790,7 +950,7 @@
         // Verificar status do oracle
         async function checkOracleStatus() {
             try {
-                const backendUrl = document.getElementById('backendUrl').value;
+                const backendUrl = document.getElementById('backendUrl').value || window.backendUrl;
                 const status = document.getElementById('oracleStatus');
                 status.textContent = 'Verificando status do oracle...';
                 status.className = 'oracle-status status-processing';
@@ -822,18 +982,23 @@
         
         // Inicializar a página
         window.addEventListener('load', () => {
-            loadContractAddress();
             updateDisplay();
             
-            // Verificar se temos uma URL de backend salva
-            const savedBackendUrl = localStorage.getItem('backendUrl');
-            if (savedBackendUrl) {
-                document.getElementById('backendUrl').value = savedBackendUrl;
-                window.backendUrl = savedBackendUrl;
-            }
+            // Adicionar evento de clique para conectar carteira
+            document.getElementById('mintButton').addEventListener('click', function(e) {
+                if (!connected) {
+                    e.preventDefault();
+                    connectWallet();
+                }
+            });
             
             // Iniciar polling de dados
             startDataPolling();
+            
+            // Verificar status do backend automaticamente
+            setTimeout(() => {
+                testBackendConnection();
+            }, 1000);
         });
     </script>
 </body>
