@@ -1,0 +1,818 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Token SRC - Lastreado em Volume de Buscas</title>
+    <style>
+        :root {
+            --primary: #2c3e50;
+            --secondary: #3498db;
+            --accent: #e74c3c;
+            --light: #ecf0f1;
+            --dark: #2c3e50;
+            --success: #2ecc71;
+            --warning: #f39c12;
+        }
+        
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+        
+        body {
+            background: linear-gradient(135deg, #f5f7fa 0%, #c3cfe2 100%);
+            min-height: 100vh;
+            padding: 20px;
+            color: var(--dark);
+        }
+        
+        .container {
+            max-width: 1200px;
+            margin: 0 auto;
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+        
+        @media (max-width: 768px) {
+            .container {
+                grid-template-columns: 1fr;
+            }
+        }
+        
+        .card {
+            background: white;
+            border-radius: 15px;
+            padding: 25px;
+            box-shadow: 0 10px 20px rgba(0, 0, 0, 0.1);
+            margin-bottom: 20px;
+        }
+        
+        .header {
+            grid-column: 1 / -1;
+            text-align: center;
+            padding: 30px;
+            background: linear-gradient(135deg, var(--primary) 0%, var(--secondary) 100%);
+            color: white;
+            border-radius: 15px;
+        }
+        
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 10px;
+        }
+        
+        h2 {
+            font-size: 1.8rem;
+            margin-bottom: 15px;
+            color: var(--primary);
+        }
+        
+        h3 {
+            font-size: 1.3rem;
+            margin-bottom: 10px;
+            color: var(--secondary);
+        }
+        
+        .stats {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+        
+        .stat-box {
+            background: var(--light);
+            padding: 15px;
+            border-radius: 10px;
+            text-align: center;
+        }
+        
+        .stat-value {
+            font-size: 1.8rem;
+            font-weight: bold;
+            color: var(--secondary);
+        }
+        
+        .stat-label {
+            font-size: 0.9rem;
+            color: var(--dark);
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: 600;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 12px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+            font-size: 1rem;
+        }
+        
+        button {
+            background: linear-gradient(135deg, var(--secondary) 0%, var(--primary) 100%);
+            color: white;
+            border: none;
+            padding: 12px 20px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 1rem;
+            font-weight: 600;
+            transition: all 0.3s ease;
+            width: 100%;
+            margin-top: 10px;
+        }
+        
+        button:hover {
+            transform: translateY(-2px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.2);
+        }
+        
+        button.secondary {
+            background: linear-gradient(135deg, var(--warning) 0%, var(--accent) 100%);
+        }
+        
+        button:disabled {
+            background: #ccc;
+            cursor: not-allowed;
+        }
+        
+        .chart-container {
+            height: 300px;
+            margin-top: 20px;
+        }
+        
+        .history {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+        
+        .history-item {
+            padding: 10px;
+            border-bottom: 1px solid #eee;
+            display: flex;
+            justify-content: space-between;
+        }
+        
+        .history-item:last-child {
+            border-bottom: none;
+        }
+        
+        .up {
+            color: var(--success);
+        }
+        
+        .down {
+            color: var(--accent);
+        }
+        
+        .simulation-controls {
+            display: grid;
+            grid-template-columns: 2fr 1fr;
+            gap: 10px;
+            margin-bottom: 15px;
+        }
+        
+        .info-box {
+            background-color: #e8f4fc;
+            border-left: 4px solid var(--secondary);
+            padding: 15px;
+            margin-bottom: 20px;
+            border-radius: 4px;
+        }
+        
+        .tab-container {
+            margin-top: 20px;
+        }
+        
+        .tabs {
+            display: flex;
+            border-bottom: 2px solid #ddd;
+            margin-bottom: 20px;
+        }
+        
+        .tab {
+            padding: 10px 20px;
+            cursor: pointer;
+            border-bottom: 2px solid transparent;
+        }
+        
+        .tab.active {
+            border-bottom: 2px solid var(--secondary);
+            font-weight: bold;
+        }
+        
+        .tab-content {
+            display: none;
+        }
+        
+        .tab-content.active {
+            display: block;
+        }
+        
+        .oracle-status {
+            margin-top: 15px;
+            padding: 10px;
+            border-radius: 8px;
+            text-align: center;
+            font-weight: bold;
+        }
+        
+        .status-connected {
+            background-color: #e8f6ef;
+            color: #2ecc71;
+        }
+        
+        .status-disconnected {
+            background-color: #fdecea;
+            color: #e74c3c;
+        }
+        
+        .status-processing {
+            background-color: #fef9e7;
+            color: #f39c12;
+        }
+        
+        .loading {
+            display: inline-block;
+            width: 20px;
+            height: 20px;
+            border: 3px solid rgba(255,255,255,.3);
+            border-radius: 50%;
+            border-top-color: #fff;
+            animation: spin 1s ease-in-out infinite;
+        }
+        
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+        
+        .error-message {
+            color: #e74c3c;
+            margin-top: 10px;
+            padding: 10px;
+            background-color: #fdecea;
+            border-radius: 5px;
+            display: none;
+        }
+    </style>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.ethers.io/lib/ethers-5.7.umd.min.js" type="application/javascript"></script>
+</head>
+<body>
+    <div class="container">
+        <div class="header">
+            <h1>Token SRC</h1>
+            <p>Token lastreado em volume de buscas na web - Com Oracle Integrado</p>
+        </div>
+        
+        <div class="card">
+            <h2>Visão Geral do Token</h2>
+            <div class="stats">
+                <div class="stat-box">
+                    <div class="stat-value" id="tokenValue">$0.10</div>
+                    <div class="stat-label">Valor do Token</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="searchVolume">100,000</div>
+                    <div class="stat-label">Volume de Buscas</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="totalSupply">1,000,000</div>
+                    <div class="stat-label">Supply Total</div>
+                </div>
+                <div class="stat-box">
+                    <div class="stat-value" id="marketCap">$100,000</div>
+                    <div class="stat-label">Market Cap</div>
+                </div>
+            </div>
+            
+            <div class="chart-container">
+                <canvas id="valueChart"></canvas>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h2>Controle do Token</h2>
+            
+            <div class="tabs">
+                <div class="tab active" data-tab="update">Atualizar Volume</div>
+                <div class="tab" data-tab="mint">Cunhar Tokens</div>
+                <div class="tab" data-tab="oracle">Oracle</div>
+            </div>
+            
+            <div class="tab-content active" id="update-tab">
+                <div class="form-group">
+                    <label for="searchVolumeInput">Volume de Buscas:</label>
+                    <input type="number" id="searchVolumeInput" value="100000" min="0">
+                </div>
+                
+                <button onclick="updateSearchVolume()" id="updateButton">Atualizar Volume de Buscas</button>
+            </div>
+            
+            <div class="tab-content" id="mint-tab">
+                <div class="form-group">
+                    <label for="mintAmount">Quantidade de Tokens para Cunhar:</label>
+                    <input type="number" id="mintAmount" value="100" min="1">
+                </div>
+                
+                <button onclick="mintTokens()" id="mintButton">Cunhar Novos Tokens</button>
+            </div>
+            
+            <div class="tab-content" id="oracle-tab">
+                <div class="info-box">
+                    <p>O oracle atualiza automaticamente o volume de buscas a cada 6 horas. Você também pode acionar uma atualização manualmente.</p>
+                </div>
+                
+                <div class="simulation-controls">
+                    <button onclick="triggerOracleUpdate()" id="oracleButton">Acionar Atualização do Oracle</button>
+                    <button class="secondary" onclick="checkOracleStatus()">Verificar Status</button>
+                </div>
+                
+                <div class="oracle-status status-disconnected" id="oracleStatus">
+                    Oracle não conectado
+                </div>
+                
+                <div class="form-group">
+                    <label for="oracleInterval">Intervalo do Oracle (horas):</label>
+                    <select id="oracleInterval">
+                        <option value="1">1 hora</option>
+                        <option value="3">3 horas</option>
+                        <option value="6" selected>6 horas</option>
+                        <option value="12">12 horas</option>
+                        <option value="24">24 horas</option>
+                    </select>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h2>Histórico de Valoração</h2>
+            <div class="history" id="valuationHistory">
+                <div class="history-item">
+                    <span>01/01/2023 10:30</span>
+                    <span>100,000 buscas</span>
+                    <span class="up">$0.10</span>
+                </div>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h2>Conexão com Blockchain</h2>
+            <div class="info-box">
+                <p>Conecte sua carteira para interagir com o contrato do token SRC.</p>
+            </div>
+            
+            <div class="form-group">
+                <label for="networkSelect">Rede Blockchain:</label>
+                <select id="networkSelect">
+                    <option value="bscTestnet">BSC Testnet</option>
+                    <option value="bscMainnet">BSC Mainnet</option>
+                    <option value="localhost">Localhost</option>
+                </select>
+            </div>
+            
+            <button onclick="connectWallet()" id="connectButton">Conectar Carteira</button>
+            <div id="walletStatus" class="oracle-status status-disconnected">
+                Status: Não conectado
+            </div>
+            
+            <div id="errorMessage" class="error-message"></div>
+            
+            <div class="info-box" style="margin-top: 20px;">
+                <p>Configuração do Contrato:</p>
+                <input type="text" id="contractAddress" placeholder="Endereço do contrato" style="margin-bottom: 10px;">
+                <button onclick="saveContractAddress()" class="secondary">Salvar Endereço</button>
+            </div>
+        </div>
+        
+        <div class="card">
+            <h2>Sobre o Token SRC</h2>
+            <p>O token SRC é lastreado no volume de buscas de termos específicos na web. Quanto maior o volume de buscas, maior o valor do token.</p>
+            <p>Esta implementação utiliza um oracle Node.js para atualizar automaticamente o volume de buscas diretamente na blockchain.</p>
+            <p>Recursos técnicos:</p>
+            <ul style="margin-left: 20px; margin-top: 10px;">
+                <li>Contrato inteligente na BSC</li>
+                <li>Oracle com ethers.js para atualizações automáticas</li>
+                <li>Interface web para monitoramento e controle</li>
+                <li>Atualizações em tempo real via Web3</li>
+            </ul>
+        </div>
+    </div>
+
+    <script>
+        // Configurações globais
+        let provider;
+        let signer;
+        let contract;
+        let connected = false;
+        
+        // Dados do contrato
+        const contractABI = [
+            {
+                "inputs": [
+                    {
+                        "internalType": "uint256",
+                        "name": "newVolume",
+                        "type": "uint256"
+                    }
+                ],
+                "name": "updateSearchVolume",
+                "outputs": [],
+                "stateMutability": "nonpayable",
+                "type": "function"
+            },
+            {
+                "inputs": [],
+                "name": "currentSearchVolume",
+                "outputs": [
+                    {
+                        "internalType": "uint256",
+                        "name": "",
+                        "type": "uint256"
+                    }
+                ],
+                "stateMutability": "view",
+                "type": "function"
+            },
+            {
+                "inputs": [],
+                "name": "getTokenValue",
+                "outputs": [
+                    {
+                        "internalType": "uint256",
+                        "name": "",
+                        "type": "uint256"
+                    }
+                ],
+                "stateMutability": "view",
+                "type": "function"
+            },
+            {
+                "inputs": [],
+                "name": "totalSupply",
+                "outputs": [
+                    {
+                        "internalType": "uint256",
+                        "name": "",
+                        "type": "uint256"
+                    }
+                ],
+                "stateMutability": "view",
+                "type": "function"
+            }
+        ];
+        
+        // Dados para o gráfico
+        let valueHistory = [
+            { time: '10:00', value: 0.10 },
+            { time: '10:15', value: 0.12 },
+            { time: '10:30', value: 0.15 },
+            { time: '10:45', value: 0.14 },
+            { time: '11:00', value: 0.16 }
+        ];
+        
+        let searchVolume = 100000;
+        let tokenValue = 0.10;
+        let totalSupply = 1000000;
+        
+        // Inicializar gráfico
+        const ctx = document.getElementById('valueChart').getContext('2d');
+        const valueChart = new Chart(ctx, {
+            type: 'line',
+            data: {
+                labels: valueHistory.map(item => item.time),
+                datasets: [{
+                    label: 'Valor do Token (USD)',
+                    data: valueHistory.map(item => item.value),
+                    borderColor: '#3498db',
+                    backgroundColor: 'rgba(52, 152, 219, 0.1)',
+                    borderWidth: 2,
+                    fill: true,
+                    tension: 0.3
+                }]
+            },
+            options: {
+                responsive: true,
+                maintainAspectRatio: false,
+                plugins: {
+                    legend: {
+                        display: false
+                    },
+                    tooltip: {
+                        mode: 'index',
+                        intersect: false
+                    }
+                },
+                scales: {
+                    y: {
+                        beginAtZero: false,
+                        min: 0.05,
+                        title: {
+                            display: true,
+                            text: 'Valor (USD)'
+                        }
+                    }
+                }
+            }
+        });
+        
+        // Configurar abas
+        document.querySelectorAll('.tab').forEach(tab => {
+            tab.addEventListener('click', () => {
+                document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+                document.querySelectorAll('.tab-content').forEach(c => c.classList.remove('active'));
+                
+                tab.classList.add('active');
+                document.getElementById(`${tab.dataset.tab}-tab`).classList.add('active');
+            });
+        });
+        
+        // Mostrar mensagem de erro
+        function showError(message) {
+            const errorElement = document.getElementById('errorMessage');
+            errorElement.textContent = message;
+            errorElement.style.display = 'block';
+            
+            // Ocultar após 5 segundos
+            setTimeout(() => {
+                errorElement.style.display = 'none';
+            }, 5000);
+        }
+        
+        // Carregar endereço do contrato salvo
+        function loadContractAddress() {
+            const savedAddress = localStorage.getItem('srcContractAddress');
+            if (savedAddress) {
+                document.getElementById('contractAddress').value = savedAddress;
+            }
+        }
+        
+        // Salvar endereço do contrato
+        function saveContractAddress() {
+            const address = document.getElementById('contractAddress').value;
+            if (ethers.isAddress(address)) {
+                localStorage.setItem('srcContractAddress', address);
+                alert('Endereço do contrato salvo com sucesso!');
+                
+                // Se já estiver conectado, recarregar os dados
+                if (connected) {
+                    loadContractData();
+                }
+            } else {
+                alert('Por favor, insira um endereço de contrato válido.');
+            }
+        }
+        
+        // Conectar à carteira
+        async function connectWallet() {
+            try {
+                // Verificar se o MetaMask está instalado
+                if (typeof window.ethereum === 'undefined') {
+                    showError('MetaMask não está instalado. Por favor, instale a extensão.');
+                    return;
+                }
+                
+                // Solicitar conexão de conta
+                const accounts = await window.ethereum.request({ 
+                    method: 'eth_requestAccounts' 
+                });
+                
+                // Verificar se o usuário concedeu permissão
+                if (accounts.length === 0) {
+                    showError('Por favor, conceda permissão para acessar suas contas.');
+                    return;
+                }
+                
+                // Configurar provider e signer
+                provider = new ethers.BrowserProvider(window.ethereum);
+                signer = await provider.getSigner();
+                
+                // Configurar contrato se o endereço estiver salvo
+                const contractAddress = localStorage.getItem('srcContractAddress');
+                if (contractAddress && ethers.isAddress(contractAddress)) {
+                    contract = new ethers.Contract(contractAddress, contractABI, signer);
+                } else {
+                    showError('Contrato não configurado. Por favor, adicione o endereço do contrato.');
+                    return;
+                }
+                
+                // Atualizar UI
+                const address = await signer.getAddress();
+                document.getElementById('walletStatus').textContent = `Conectado: ${address.substring(0, 8)}...`;
+                document.getElementById('walletStatus').className = 'oracle-status status-connected';
+                document.getElementById('connectButton').textContent = 'Carteira Conectada';
+                document.getElementById('connectButton').disabled = true;
+                
+                connected = true;
+                
+                // Carregar dados do contrato
+                await loadContractData();
+                startDataPolling();
+                
+            } catch (error) {
+                console.error('Erro ao conectar carteira:', error);
+                showError('Erro ao conectar carteira: ' + error.message);
+            }
+        }
+        
+        // Carregar dados do contrato
+        async function loadContractData() {
+            if (!contract) return;
+            
+            try {
+                // Obter dados do contrato
+                const [currentVolume, currentValue, currentSupply] = await Promise.all([
+                    contract.currentSearchVolume(),
+                    contract.getTokenValue(),
+                    contract.totalSupply()
+                ]);
+                
+                // Atualizar variáveis locais
+                searchVolume = Number(currentVolume);
+                tokenValue = Number(ethers.formatUnits(currentValue, 18));
+                totalSupply = Number(ethers.formatUnits(currentSupply, 18));
+                
+                // Atualizar UI
+                updateDisplay();
+                
+                // Adicionar ao histórico
+                const now = new Date();
+                const timeString = `${now.getHours()}:${now.getMinutes().toString().padStart(2, '0')}`;
+                valueHistory.push({ time: timeString, value: tokenValue });
+                
+                // Manter apenas os últimos 10 registros
+                if (valueHistory.length > 10) {
+                    valueHistory.shift();
+                }
+                
+                // Atualizar gráfico
+                valueChart.data.labels = valueHistory.map(item => item.time);
+                valueChart.data.datasets[0].data = valueHistory.map(item => item.value);
+                valueChart.update();
+                
+            } catch (error) {
+                console.error('Erro ao carregar dados do contrato:', error);
+                showError('Erro ao carregar dados do contrato: ' + error.message);
+            }
+        }
+        
+        // Atualizar informações na tela
+        function updateDisplay() {
+            document.getElementById('tokenValue').textContent = `$${tokenValue.toFixed(4)}`;
+            document.getElementById('searchVolume').textContent = searchVolume.toLocaleString();
+            document.getElementById('totalSupply').textContent = totalSupply.toLocaleString();
+            document.getElementById('marketCap').textContent = `$${(totalSupply * tokenValue).toLocaleString(undefined, {maximumFractionDigits: 2})}`;
+            document.getElementById('searchVolumeInput').value = searchVolume;
+        }
+        
+        // Atualizar volume de buscas no contrato
+        async function updateSearchVolume() {
+            if (!contract) {
+                showError('Contrato não configurado. Conecte a carteira e adicione o endereço do contrato.');
+                return;
+            }
+            
+            try {
+                const newVolume = parseInt(document.getElementById('searchVolumeInput').value);
+                
+                if (isNaN(newVolume) || newVolume < 0) {
+                    showError('Por favor, insira um volume válido');
+                    return;
+                }
+                
+                // Desabilitar botão durante a transação
+                const button = document.getElementById('updateButton');
+                button.textContent = 'Processando...';
+                button.disabled = true;
+                
+                // Enviar transação
+                const tx = await contract.updateSearchVolume(newVolume);
+                
+                // Aguardar confirmação
+                await tx.wait();
+                
+                // Recarregar dados
+                await loadContractData();
+                
+                // Reabilitar botão
+                button.textContent = 'Atualizar Volume de Buscas';
+                button.disabled = false;
+                
+                alert('Volume atualizado com sucesso!');
+                
+            } catch (error) {
+                console.error('Erro ao atualizar volume:', error);
+                showError('Erro ao atualizar volume: ' + error.message);
+                
+                // Reabilitar botão em caso de erro
+                const button = document.getElementById('updateButton');
+                button.textContent = 'Atualizar Volume de Buscas';
+                button.disabled = false;
+            }
+        }
+        
+        // Cunhar tokens
+        async function mintTokens() {
+            showError('Funcionalidade de cunhagem precisa ser implementada no contrato.');
+        }
+        
+        // Acionar atualização do oracle
+        async function triggerOracleUpdate() {
+            try {
+                // Aqui você faria uma chamada para seu backend/oracle
+                // Para este exemplo, vamos simular uma chamada
+                
+                const button = document.getElementById('oracleButton');
+                const status = document.getElementById('oracleStatus');
+                
+                button.textContent = 'Processando...';
+                button.disabled = true;
+                status.textContent = 'Solicitando atualização do oracle...';
+                status.className = 'oracle-status status-processing';
+                
+                // Simular delay de rede
+                await new Promise(resolve => setTimeout(resolve, 3000));
+                
+                // Em uma implementação real, você faria uma requisição para sua API
+                // const response = await fetch('/api/trigger-oracle', { method: 'POST' });
+                
+                status.textContent = 'Oracle acionado com sucesso!';
+                status.className = 'oracle-status status-connected';
+                
+                // Recarregar dados após alguns segundos
+                setTimeout(() => {
+                    if (connected) loadContractData();
+                    button.textContent = 'Acionar Atualização do Oracle';
+                    button.disabled = false;
+                }, 5000);
+                
+            } catch (error) {
+                console.error('Erro ao acionar oracle:', error);
+                document.getElementById('oracleStatus').textContent = 'Erro ao acionar oracle: ' + error.message;
+                document.getElementById('oracleStatus').className = 'oracle-status status-disconnected';
+                
+                const button = document.getElementById('oracleButton');
+                button.textContent = 'Acionar Atualização do Oracle';
+                button.disabled = false;
+            }
+        }
+        
+        // Verificar status do oracle
+        async function checkOracleStatus() {
+            // Simular verificação de status
+            const status = document.getElementById('oracleStatus');
+            status.textContent = 'Verificando status do oracle...';
+            status.className = 'oracle-status status-processing';
+            
+            // Simular delay de rede
+            await new Promise(resolve => setTimeout(resolve, 2000));
+            
+            // Em uma implementação real, você faria uma requisição para sua API
+            // const response = await fetch('/api/oracle-status');
+            // const data = await response.json();
+            
+            status.textContent = 'Oracle online e funcionando';
+            status.className = 'oracle-status status-connected';
+        }
+        
+        // Polling para atualizar dados periodicamente
+        function startDataPolling() {
+            // Atualizar dados a cada 30 segundos
+            setInterval(async () => {
+                if (connected) {
+                    await loadContractData();
+                }
+            }, 30000);
+        }
+        
+        // Inicializar a página
+        window.addEventListener('load', () => {
+            loadContractAddress();
+            updateDisplay();
+            
+            // Verificar se MetaMask já está conectado
+            if (typeof window.ethereum !== 'undefined') {
+                window.ethereum.request({ method: 'eth_accounts' })
+                    .then(accounts => {
+                        if (accounts.length > 0) {
+                            // Já conectado, conectar automaticamente
+                            connectWallet();
+                        }
+                    });
+            }
+        });
+    </script>
+</body>
+</html>
