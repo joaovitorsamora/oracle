@@ -399,7 +399,7 @@
             
             <div class="tab-content" id="burn-tab">
                 <div class="info-box">
-                    <p>Queime tokens SRC para reduzir o supply total e aumentar a valorização do token.</p>
+                    <p>Queime tokens SRC para reduzir o supply total e aumentar a valorização do token. **O token ERC20 exige uma transação de APROVAÇÃO antes da queima.**</p>
                 </div>
                 
                 <div class="form-group">
@@ -535,15 +535,12 @@
         let contract;
         let connected = false;
 
-        // Dados do contrato - ABI atualizada com função de queima
+        // Dados do contrato - ABI ATUALIZADA com 'approve'
         const contractABI = [
+            // Funções existentes (getTokenValue, currentSearchVolume, totalSupply, updateSearchVolume)
             {
                 "inputs": [
-                    {
-                        "internalType": "uint256",
-                        "name": "newVolume",
-                        "type": "uint256"
-                    }
+                    { "internalType": "uint256", "name": "newVolume", "type": "uint256" }
                 ],
                 "name": "updateSearchVolume",
                 "outputs": [],
@@ -554,11 +551,7 @@
                 "inputs": [],
                 "name": "currentSearchVolume",
                 "outputs": [
-                    {
-                        "internalType": "uint256",
-                        "name": "",
-                        "type": "uint256"
-                    }
+                    { "internalType": "uint256", "name": "", "type": "uint256" }
                 ],
                 "stateMutability": "view",
                 "type": "function"
@@ -567,11 +560,7 @@
                 "inputs": [],
                 "name": "getTokenValue",
                 "outputs": [
-                    {
-                        "internalType": "uint256",
-                        "name": "",
-                        "type": "uint256"
-                    }
+                    { "internalType": "uint256", "name": "", "type": "uint256" }
                 ],
                 "stateMutability": "view",
                 "type": "function"
@@ -580,56 +569,48 @@
                 "inputs": [],
                 "name": "totalSupply",
                 "outputs": [
-                    {
-                        "internalType": "uint256",
-                        "name": "",
-                        "type": "uint256"
-                    }
+                    { "internalType": "uint256", "name": "", "type": "uint256" }
                 ],
                 "stateMutability": "view",
                 "type": "function"
             },
-            // Função mint - adicionada ao ABI
+            // Função mint
             {
                 "inputs": [
-                    {
-                        "internalType": "address",
-                        "name": "to",
-                        "type": "address"
-                    },
-                    {
-                        "internalType": "uint256",
-                        "name": "amount",
-                        "type": "uint256"
-                    }
+                    { "internalType": "address", "name": "to", "type": "address" },
+                    { "internalType": "uint256", "name": "amount", "type": "uint256" }
                 ],
                 "name": "mintTokens",
                 "outputs": [],
                 "stateMutability": "nonpayable",
                 "type": "function"
             },
-            // Função burn - adicionada ao ABI
+            // Função burn (Requer Aprovação)
             {
                 "inputs": [
-                    {
-                        "internalType": "address",
-                        "name": "from",
-                        "type": "address"
-                    },
-                    {
-                        "internalType": "uint256",
-                        "name": "amount",
-                        "type": "uint256"
-                    }
+                    { "internalType": "address", "name": "from", "type": "address" },
+                    { "internalType": "uint256", "name": "amount", "type": "uint256" }
                 ],
                 "name": "burnTokens",
                 "outputs": [],
+                "stateMutability": "nonpayable",
+                "type": "function"
+            },
+            // Função APROVE (NECESSÁRIA para o burnTokens)
+            {
+                "inputs": [
+                    { "internalType": "address", "name": "spender", "type": "address" },
+                    { "internalType": "uint256", "name": "amount", "type": "uint256" }
+                ],
+                "name": "approve",
+                "outputs": [{ "internalType": "bool", "name": "", "type": "bool" }],
                 "stateMutability": "nonpayable",
                 "type": "function"
             }
         ];
 
         const contractAddress = "0xCC06dde625E977D266A78e8164776ADe30a81EF7";
+        const ORACLE_WALLET_ADDRESS = "0x557CF908A134290817faAd5657Ab3Ec665D88605"; // Adicionado para referência
 
         // Dados para o gráfico
         let valueHistory = [
@@ -642,6 +623,7 @@
         let searchVolume = 500000;
         let tokenValue = 0.60;
         let totalSupply = 1000000;
+        let userAddress = ''; // Endereço do usuário conectado
 
         // Inicializar gráfico
         let valueChart;
@@ -694,20 +676,18 @@
 
         // Função para converter notação científica e grandes números
         function parseVolumeInput(input) {
-            // Verificar se está em notação científica
-            if (input.includes('e') || input.includes('E')) {
-                const parts = input.split(/[eE]/);
-                if (parts.length === 2) {
-                    const base = parseFloat(parts[0]);
-                    const exponent = parseInt(parts[1]);
-                    if (!isNaN(base) && !isNaN(exponent)) {
-                        return base * Math.pow(10, exponent);
-                    }
+            // Remove vírgulas e verifica notação científica
+            const cleanInput = input.replace(/,/g, '');
+            if (cleanInput.includes('e') || cleanInput.includes('E')) {
+                try {
+                    return parseFloat(cleanInput);
+                } catch (e) {
+                    return null;
                 }
             }
             
-            // Verificar se é um número válido
-            const number = parseFloat(input.replace(/,/g, ''));
+            // Retorna número normal
+            const number = parseFloat(cleanInput);
             return isNaN(number) ? null : number;
         }
 
@@ -727,6 +707,28 @@
                 });
             });
         }
+        
+        // Validação da entrada de volume de buscas
+        function setupVolumeInputValidation() {
+            const input = document.getElementById('searchVolumeInput');
+            const volumeHint = document.getElementById('volumeHint');
+
+            if (!input || !volumeHint) return;
+
+            input.addEventListener('input', function() {
+                const value = this.value;
+                const parsed = parseVolumeInput(value);
+                
+                if (parsed === null) {
+                    volumeHint.textContent = 'Inválido';
+                    volumeHint.style.color = '#e74c3c';
+                } else {
+                    volumeHint.textContent = formatNumber(parsed, 0);
+                    volumeHint.style.color = '#3498db';
+                }
+            });
+        }
+
 
         // Conectar à carteira MetaMask
         async function connectWallet() {
@@ -746,7 +748,7 @@
                 provider = new ethers.BrowserProvider(window.ethereum);
                 signer = await provider.getSigner();
 
-                const address = await signer.getAddress();
+                userAddress = await signer.getAddress();
 
                 contract = new ethers.Contract(contractAddress, contractABI, signer);
 
@@ -755,7 +757,7 @@
                 const connectButtonElement = document.getElementById('connectButton');
                 
                 if (walletStatusElement) {
-                    walletStatusElement.textContent = `Conectado: ${address.substring(0, 8)}...`;
+                    walletStatusElement.textContent = `Conectado: ${userAddress.substring(0, 8)}...`;
                     walletStatusElement.className = 'oracle-status status-connected';
                 }
                 
@@ -765,8 +767,8 @@
                 }
 
                 // Preencher endereços
-                document.getElementById('mintAddress').value = address;
-                document.getElementById('burnAddress').value = address;
+                document.getElementById('mintAddress').value = userAddress;
+                document.getElementById('burnAddress').value = userAddress;
 
                 connected = true;
 
@@ -777,7 +779,7 @@
                 if (error.code === 4001) {
                     showError('Você rejeitou a conexão com a MetaMask.');
                 } else {
-                    showError('Erro ao conectar carteira: ' + error.message);
+                    showError('Erro ao conectar carteira: ' + (error.message || error.reason));
                 }
             }
         }
@@ -831,11 +833,15 @@
                     throw new Error(data.error || 'Erro ao carregar dados do contrato');
                 }
 
+                // Simulação local (após o Oracle atualizar o contrato)
                 searchVolume = data.currentVolume;
-                tokenValue = 0.10 + (searchVolume / 1000000);
+                // Fórmula de valoração: Valor Base (0.10) + (Volume de Buscas / Fator de Escala (1.000.000))
+                tokenValue = 0.10 + (searchVolume / 1000000); 
 
+                // Tenta buscar supply da blockchain se conectado
                 if (connected && contract) {
                     try {
+                        // O contrato retorna o supply em wei, precisa converter para ether (tokens)
                         const supply = await contract.totalSupply();
                         totalSupply = Number(ethers.formatEther(supply));
                     } catch (e) {
@@ -843,12 +849,19 @@
                     }
                 }
 
+                // Atualizar Display
                 updateDisplay();
 
+                // Atualizar histórico de valoração
                 const now = new Date();
                 const timeString = `${now.getHours()}:${now.getMinutes().toString().padStart(2, '0')}`;
-                valueHistory.push({ time: timeString, value: tokenValue });
-
+                
+                // Adiciona histórico apenas se o valor mudou
+                const lastValue = valueHistory[valueHistory.length - 1]?.value || 0;
+                if (Math.abs(lastValue - tokenValue) > 0.0001) {
+                     valueHistory.push({ time: timeString, value: tokenValue });
+                }
+                
                 if (valueHistory.length > 10) {
                     valueHistory.shift();
                 }
@@ -862,7 +875,7 @@
 
             } catch (error) {
                 console.error('Erro ao carregar dados do contrato:', error);
-                showError('Erro ao carregar dados do contrato: ' + error.message);
+                showError('Erro ao carregar dados do contrato: ' + (error.message || error.reason));
             }
         }
 
@@ -872,21 +885,50 @@
             document.getElementById('searchVolume').textContent = formatNumber(searchVolume);
             document.getElementById('totalSupply').textContent = formatNumber(totalSupply);
             document.getElementById('marketCap').textContent = `$${formatNumber(totalSupply * tokenValue, 2)}`;
-            document.getElementById('searchVolumeInput').value = formatNumber(searchVolume, 0);
+            document.getElementById('searchVolumeInput').value = formatNumber(searchVolume, 0, false);
+            updateHistoryDisplay();
+        }
+
+        // Atualizar a lista de histórico
+        function updateHistoryDisplay() {
+            const historyDiv = document.getElementById('valuationHistory');
+            if (!historyDiv) return;
+
+            historyDiv.innerHTML = '';
+            valueHistory.slice().reverse().forEach((item, index) => {
+                const prevValue = index < valueHistory.length - 1 ? valueHistory[valueHistory.length - 2 - index]?.value : item.value;
+                const change = item.value - prevValue;
+                const changeClass = change > 0 ? 'up' : change < 0 ? 'down' : '';
+                const changeSymbol = change > 0 ? '▲' : change < 0 ? '▼' : '';
+
+                const historyItem = document.createElement('div');
+                historyItem.className = 'history-item';
+                historyItem.innerHTML = `
+                    <span>${item.time}</span>
+                    <span>${formatNumber(searchVolume, 0, false)} buscas</span>
+                    <span class="${changeClass}">${changeSymbol} $${item.value.toFixed(4)}</span>
+                `;
+                historyDiv.appendChild(historyItem);
+            });
         }
 
         // Formatador de números grandes
-        function formatNumber(num, decimals = 0) {
-            if (num >= 1e9) {
-                return (num / 1e9).toFixed(decimals) + 'B';
+        function formatNumber(num, decimals = 0, useSuffix = true) {
+            if (typeof num !== 'number') return num;
+            
+            if (useSuffix) {
+                if (num >= 1e9) {
+                    return (num / 1e9).toFixed(decimals) + 'B';
+                }
+                if (num >= 1e6) {
+                    return (num / 1e6).toFixed(decimals) + 'M';
+                }
+                if (num >= 1e3) {
+                    return (num / 1e3).toFixed(decimals) + 'K';
+                }
             }
-            if (num >= 1e6) {
-                return (num / 1e6).toFixed(decimals) + 'M';
-            }
-            if (num >= 1e3) {
-                return (num / 1e3).toFixed(decimals) + 'K';
-            }
-            return num.toFixed(decimals);
+            
+            return num.toFixed(decimals).replace(/\B(?=(\d{3})+(?!\d))/g, ",");
         }
 
         // Atualizar volume de buscas no contrato
@@ -909,282 +951,214 @@
                 const response = await fetch(`${backendUrlValue}/api/trigger-oracle`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ volume: newVolume })
+                    body: JSON.stringify({ newVolume: Math.round(newVolume) }) 
                 });
-
+                
                 const data = await response.json();
 
                 if (!data.success) {
-                    throw new Error(data.error || 'Erro ao atualizar volume');
+                    throw new Error(data.error || 'Erro ao acionar Oracle no backend');
                 }
 
-                await loadContractData();
-
-                button.textContent = 'Atualizar Volume de Buscas';
-                button.disabled = false;
-
-                showSuccess('Volume atualizado com sucesso!');
+                showSuccess(`Volume de Buscas atualizado via Backend! Tx Hash: ${data.txHash.substring(0, 10)}...`, 'burnSuccess');
+                
+                // Aguarda um pouco para que a transação seja minerada e recarrega os dados
+                setTimeout(loadContractData, 5000); 
 
             } catch (error) {
                 console.error('Erro ao atualizar volume:', error);
-                showError('Erro ao atualizar volume: ' + error.message);
-
-                const button = document.getElementById('updateButton');
+                showError('Erro ao atualizar volume: ' + (error.message || error.reason));
+            } finally {
                 button.textContent = 'Atualizar Volume de Buscas';
                 button.disabled = false;
             }
         }
-
-        // Cunhar tokens
-        async function mintTokens() {
-            hideError();
-            if (!connected || !contract) {
-                showError('Conecte sua carteira primeiro para cunhar tokens');
-                return;
-            }
-
-            try {
-                const amount = parseInt(document.getElementById('mintAmount').value);
-                const toAddress = document.getElementById('mintAddress').value;
-
-                if (isNaN(amount) || amount <= 0) {
-                    showError('Por favor, insira uma quantidade válida');
-                    return;
-                }
-
-                if (!toAddress || !ethers.isAddress(toAddress)) {
-                    showError('Por favor, insira um endereço de destino válido');
-                    return;
-                }
-
-                const button = document.getElementById('mintButton');
-                const status = document.getElementById('mintStatus');
-                button.textContent = 'Cunhando...';
-                button.disabled = true;
-                status.textContent = 'Iniciando cunhagem de tokens...';
-                status.className = 'oracle-status status-processing';
-
-                const amountWei = ethers.parseEther(amount.toString());
-
-                const tx = await contract.mintTokens(toAddress, amountWei);
-
-                status.textContent = 'Transação enviada. Aguardando confirmação...';
-
-                await tx.wait();
-
-                status.textContent = 'Tokens cunhados com sucesso!';
-                status.className = 'oracle-status status-connected';
-
-                showSuccess(`${amount} SRC cunhados com sucesso para ${toAddress.substring(0, 8)}...`);
-
-                await loadContractData();
-
-                button.textContent = 'Cunhar Novos Tokens';
-                button.disabled = false;
-
-            } catch (error) {
-                console.error('Erro ao cunhar tokens:', error);
-
-                if (error.message.includes('only owner') || error.message.includes('Ownable: caller is not the owner')) {
-                    showError('Apenas o proprietário do contrato pode cunhar tokens');
-                } else {
-                    showError('Erro ao cunhar tokens: ' + error.message);
-                }
-
-                const button = document.getElementById('mintButton');
-                const status = document.getElementById('mintStatus');
-                button.textContent = 'Cunhar Novos Tokens';
-                button.disabled = false;
-                status.textContent = 'Erro ao cunhar tokens';
-                status.className = 'oracle-status status-disconnected';
-            }
-        }
-
-        // Queimar tokens
-        async function burnTokens() {
-            hideError();
-            if (!connected || !contract) {
-                showError('Conecte sua carteira primeiro para queimar tokens');
-                return;
-            }
-
-            try {
-                const amount = parseInt(document.getElementById('burnAmount').value);
-                const fromAddress = document.getElementById('burnAddress').value;
-
-                if (isNaN(amount) || amount <= 0) {
-                    showError('Por favor, insira uma quantidade válida');
-                    return;
-                }
-
-                if (!fromAddress || !ethers.isAddress(fromAddress)) {
-                    showError('Por favor, insira um endereço de origem válido');
-                    return;
-                }
-
-                const button = document.getElementById('burnButton');
-                const status = document.getElementById('burnStatus');
-                button.textContent = 'Queimando...';
-                button.disabled = true;
-                status.textContent = 'Iniciando queima de tokens...';
-                status.className = 'oracle-status status-processing';
-
-                const amountWei = ethers.parseEther(amount.toString());
-
-                const tx = await contract.burnTokens(fromAddress, amountWei);
-
-                status.textContent = 'Transação enviada. Aguardando confirmação...';
-
-                await tx.wait();
-
-                status.textContent = 'Tokens queimados com sucesso!';
-                status.className = 'oracle-status status-connected';
-
-                // Efeito visual de queima
-                const supplyElement = document.getElementById('totalSupply');
-                supplyElement.classList.add('burn-effect');
-                setTimeout(() => {
-                    supplyElement.classList.remove('burn-effect');
-                }, 500);
-
-                showSuccess(`${amount} SRC queimados com sucesso!`, 'burnSuccess');
-
-                await loadContractData();
-
-                button.textContent = 'Queimar Tokens';
-                button.disabled = false;
-
-            } catch (error) {
-                console.error('Erro ao queimar tokens:', error);
-
-                if (error.message.includes('only owner') || error.message.includes('Ownable: caller is not the owner')) {
-                    showError('Apenas o proprietário do contrato pode queimar tokens');
-                } else if (error.message.includes('insufficient balance')) {
-                    showError('Saldo insuficiente para queimar esta quantidade de tokens');
-                } else {
-                    showError('Erro ao queimar tokens: ' + error.message);
-                }
-
-                const button = document.getElementById('burnButton');
-                const status = document.getElementById('burnStatus');
-                button.textContent = 'Queimar Tokens';
-                button.disabled = false;
-                status.textContent = 'Erro ao queimar tokens';
-                status.className = 'oracle-status status-disconnected';
-            }
-        }
-
-        // Acionar atualização do oracle
+        
+        // Acionar atualização do Oracle (deve vir do backend)
         async function triggerOracleUpdate() {
-            hideError();
+             hideError();
             try {
-                const backendUrlValue = document.getElementById('backendUrl').value || window.backendUrl;
                 const button = document.getElementById('oracleButton');
-                const status = document.getElementById('oracleStatus');
-                const transactionInfo = document.getElementById('transactionInfo');
-
-                button.textContent = 'Processando...';
+                button.textContent = 'Acionando...';
                 button.disabled = true;
-                status.textContent = 'Solicitando atualização do oracle...';
-                status.className = 'oracle-status status-processing';
-                transactionInfo.style.display = 'none';
 
+                const backendUrlValue = document.getElementById('backendUrl').value || window.backendUrl;
+                // Envia POST sem newVolume, para o backend buscar o valor externo simulado
                 const response = await fetch(`${backendUrlValue}/api/trigger-oracle`, {
-                    method: 'POST'
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ newVolume: null }) 
                 });
-
+                
                 const data = await response.json();
 
                 if (!data.success) {
-                    throw new Error(data.error || 'Erro ao acionar oracle');
+                    throw new Error(data.error || 'Erro ao acionar Oracle no backend');
                 }
 
-                if (data.message && data.message.includes('Mudança insignificante')) {
-                    status.textContent = data.message;
-                    status.className = 'oracle-status status-connected';
-                } else {
-                    status.textContent = 'Oracle acionado com sucesso!';
-                    status.className = 'oracle-status status-connected';
+                const info = document.getElementById('transactionInfo');
+                info.textContent = `Transação enviada: ${data.txHash.substring(0, 10)}... | Volume atualizado: ${formatNumber(data.newVolume, 0)}`;
+                info.style.display = 'block';
+                
+                // Sinaliza sucesso e recarrega
+                document.getElementById('oracleStatus').textContent = 'Oracle acionado, transação enviada.';
+                document.getElementById('oracleStatus').className = 'oracle-status status-processing';
 
-                    if (data.txHash) {
-                        transactionInfo.innerHTML = `
-                            <strong>Transação realizada:</strong><br>
-                            Hash: ${data.txHash}<br>
-                            Bloco: ${data.blockNumber || 'pendente'}<br>
-                            Novo volume: ${data.newVolume ? formatNumber(data.newVolume) : 'N/A'}
-                        `;
-                        transactionInfo.style.display = 'block';
-                    }
-                }
-
-                // Recarregar dados após alguns segundos (para dar tempo de minerar a transação)
-                setTimeout(() => {
-                    loadContractData();
-                    button.textContent = 'Acionar Atualização do Oracle';
-                    button.disabled = false;
-                }, 10000);
+                setTimeout(loadContractData, 5000); 
 
             } catch (error) {
-                console.error('Erro ao acionar oracle:', error);
-                document.getElementById('oracleStatus').textContent = 'Erro ao acionar oracle: ' + error.message;
-                document.getElementById('oracleStatus').className = 'oracle-status status-disconnected';
-
-                const button = document.getElementById('oracleButton');
+                console.error('Erro ao acionar Oracle:', error);
+                showError('Erro ao acionar Oracle: ' + (error.message || error.reason));
+            } finally {
                 button.textContent = 'Acionar Atualização do Oracle';
                 button.disabled = false;
             }
         }
 
-        // Verificar status do oracle
+        // Verificar o status do Oracle (deve vir do backend)
         async function checkOracleStatus() {
-            hideError();
             try {
-                const backendUrlValue = document.getElementById('backendUrl').value || window.backendUrl;
-                const status = document.getElementById('oracleStatus');
-                status.textContent = 'Verificando status do oracle...';
-                status.className = 'oracle-status status-processing';
+                const statusElement = document.getElementById('oracleStatus');
+                statusElement.textContent = 'Verificando status...';
+                statusElement.className = 'oracle-status status-processing';
 
+                const backendUrlValue = document.getElementById('backendUrl').value || window.backendUrl;
                 const response = await fetch(`${backendUrlValue}/api/oracle-status`);
                 const data = await response.json();
 
-                if (!data.success) {
-                    throw new Error(data.error || 'Erro ao verificar status');
+                if (data.success && data.oracleStatus === 'connected') {
+                    statusElement.textContent = `Oracle conectado: ${data.oracleAddress.substring(0, 10)}...`;
+                    statusElement.className = 'oracle-status status-connected';
+                } else {
+                    statusElement.textContent = data.error || 'Oracle desconectado.';
+                    statusElement.className = 'oracle-status status-disconnected';
                 }
-
-                status.textContent = `Oracle online - Endereço: ${data.address.substring(0, 8)}... - Contrato: ${data.contract.substring(0, 8)}...`;
-                status.className = 'oracle-status status-connected';
-
             } catch (error) {
-                console.error('Erro ao verificar status do oracle:', error);
-                document.getElementById('oracleStatus').textContent = 'Erro ao verificar status: ' + error.message;
+                document.getElementById('oracleStatus').textContent = 'Erro de conexão com o backend.';
                 document.getElementById('oracleStatus').className = 'oracle-status status-disconnected';
             }
         }
 
-        // Validação de entrada de volume em tempo real
-        function setupVolumeInputValidation() {
-            const volumeInput = document.getElementById('searchVolumeInput');
-            const volumeHint = document.getElementById('volumeHint');
-            
-            volumeInput.addEventListener('input', () => {
-                const value = volumeInput.value;
-                const parsed = parseVolumeInput(value);
+        // Cunhar tokens (requer carteira conectada e função mintTokens no contrato)
+        async function mintTokens() {
+            hideError();
+            if (!connected || !contract) {
+                showError('Por favor, conecte a carteira primeiro.');
+                return;
+            }
+
+            const mintAmount = document.getElementById('mintAmount').value;
+            const toAddress = document.getElementById('mintAddress').value;
+
+            if (!mintAmount || !toAddress) {
+                showError('Preencha a quantidade e o endereço de destino.');
+                return;
+            }
+
+            const button = document.getElementById('mintButton');
+            button.textContent = 'Cunhando...';
+            button.disabled = true;
+
+            try {
+                // Converte para wei (assumindo 18 decimais)
+                const amount = ethers.parseEther(mintAmount);
                 
-                if (parsed === null) {
-                    volumeHint.textContent = 'Inválido';
-                    volumeHint.style.color = '#e74c3c';
-                } else {
-                    volumeHint.textContent = formatNumber(parsed, 0);
-                    volumeHint.style.color = '#3498db';
-                }
-            });
+                // Envia a transação
+                const tx = await contract.mintTokens(toAddress, amount);
+
+                document.getElementById('mintStatus').textContent = 'Transação enviada. Aguardando confirmação...';
+                document.getElementById('mintStatus').className = 'oracle-status status-processing';
+
+                await tx.wait();
+
+                showSuccess(`Cunhagem de ${mintAmount} tokens para ${toAddress.substring(0, 6)}... bem-sucedida! Tx Hash: ${tx.hash.substring(0, 10)}...`, 'mintSuccess');
+                
+                // Recarrega dados após a transação
+                await loadContractData();
+
+            } catch (error) {
+                console.error('Erro ao cunhar tokens:', error);
+                showError('Erro ao cunhar tokens: ' + (error.message || error.reason || 'Erro desconhecido.'));
+            } finally {
+                button.textContent = 'Cunhar Novos Tokens';
+                button.disabled = false;
+                document.getElementById('mintStatus').textContent = 'Aguardando ação...';
+                document.getElementById('mintStatus').className = 'oracle-status status-disconnected';
+            }
         }
+
+        // Queimar tokens (REQUER APROVAÇÃO PRÉVIA)
+        async function burnTokens() {
+            hideError();
+            if (!connected || !contract) {
+                showError('Por favor, conecte a carteira primeiro.');
+                return;
+            }
+
+            const burnAmount = document.getElementById('burnAmount').value;
+            const fromAddress = document.getElementById('burnAddress').value; // Endereço de onde os tokens serão queimados
+
+            if (!burnAmount || !fromAddress) {
+                showError('Preencha a quantidade e o endereço de origem.');
+                return;
+            }
+
+            const button = document.getElementById('burnButton');
+            button.textContent = 'Processando Aprovação...';
+            button.disabled = true;
+
+            try {
+                const amountToBurn = ethers.parseEther(burnAmount);
+                
+                // 1. APROVAR (ALLOWANCE): A carteira de origem (fromAddress) precisa dar permissão 
+                // para que o contrato (contractAddress) possa gastar/queimar os tokens.
+                // Como o signer (usuário conectado) é o fromAddress, ele aprova o próprio contrato.
+                const approveTx = await contract.approve(contractAddress, amountToBurn);
+                
+                document.getElementById('burnStatus').textContent = 'Aprovação enviada. Aguardando confirmação...';
+                document.getElementById('burnStatus').className = 'oracle-status status-processing';
+
+                await approveTx.wait();
+                
+                // 2. QUEIMAR: Agora que a aprovação foi confirmada, chama a função burnTokens.
+                button.textContent = 'Aprovação Confirmada. Queimando Tokens...';
+                
+                // A chamada burnTokens usa o endereço 'from' (onde está o token) e a quantidade.
+                const burnTx = await contract.burnTokens(fromAddress, amountToBurn);
+                
+                document.getElementById('burnStatus').textContent = 'Transação de Queima enviada. Aguardando confirmação...';
+                await burnTx.wait();
+
+                showSuccess(`Queima de ${burnAmount} tokens bem-sucedida! Tx Hash: ${burnTx.hash.substring(0, 10)}...`, 'burnSuccess');
+                
+                // Recarrega dados após a transação
+                await loadContractData();
+
+            } catch (error) {
+                console.error('Erro ao queimar tokens:', error);
+                // Tenta extrair a razão do erro de revert se disponível
+                const reason = error.reason || error.message;
+                showError('Erro ao queimar tokens: ' + (reason || 'Erro desconhecido.'));
+            } finally {
+                button.textContent = 'Queimar Tokens';
+                button.disabled = false;
+                document.getElementById('burnStatus').textContent = 'Aguardando ação...';
+                document.getElementById('burnStatus').className = 'oracle-status status-disconnected';
+            }
+        }
+
 
         // Polling para atualizar dados periodicamente
         function startDataPolling() {
+            // Recarrega dados do contrato (volume e valor) a cada 30 segundos
             setInterval(async () => {
                 await loadContractData();
-            }, 30000);
+            }, 30000); 
+            
+            // Recarrega status do oracle a cada 60 segundos
+            setInterval(async () => {
+                checkOracleStatus();
+            }, 60000);
         }
 
         // Inicializar a página
@@ -1194,6 +1168,7 @@
             setupVolumeInputValidation();
             updateDisplay();
 
+            // Adiciona listener para garantir que o usuário se conecta antes de tentar transacionar
             document.getElementById('mintButton').addEventListener('click', function(e) {
                 if (!connected) {
                     e.preventDefault();
@@ -1210,6 +1185,7 @@
 
             startDataPolling();
 
+            // Testa a conexão do backend 1 segundo após o carregamento
             setTimeout(() => {
                 testBackendConnection();
             }, 1000);
