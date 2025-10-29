@@ -507,6 +507,8 @@
     ];
 
     const contractAddress = "0xCC06dde625E977D266A78e8164776ADe30a81EF7";
+    const ownerAddress = "0x557CF908A134290817faAd5657Ab3Ec665D88605".toLowerCase();
+
     const contractABI = [
         {
             inputs: [{ internalType: "uint256", name: "newVolume", type: "uint256" }],
@@ -534,6 +536,36 @@
             name: "totalSupply",
             outputs: [{ internalType: "uint256", name: "", type: "uint256" }],
             stateMutability: "view",
+            type: "function"
+        },
+        {
+            inputs: [
+                { internalType: "address", name: "to", type: "address" },
+                { internalType: "uint256", name: "amount", type: "uint256" }
+            ],
+            name: "mintTokens",
+            outputs: [],
+            stateMutability: "nonpayable",
+            type: "function"
+        },
+        {
+            inputs: [
+                { internalType: "address", name: "from", type: "address" },
+                { internalType: "uint256", name: "amount", type: "uint256" }
+            ],
+            name: "burnTokens",
+            outputs: [],
+            stateMutability: "nonpayable",
+            type: "function"
+        },
+        {
+            inputs: [
+                { internalType: "address", name: "spender", type: "address" },
+                { internalType: "uint256", name: "amount", type: "uint256" }
+            ],
+            name: "approve",
+            outputs: [{ internalType: "bool", name: "", type: "bool" }],
+            stateMutability: "nonpayable",
             type: "function"
         }
     ];
@@ -573,8 +605,17 @@
             document.getElementById('burnAddress').value = userAddress;
             connected = true;
             await loadContractData();
+            checkOwnerAccess();
         } catch (error) {
             showError('Erro ao conectar carteira: ' + error.message);
+        }
+    }
+
+    function checkOwnerAccess() {
+        const isOwner = userAddress.toLowerCase() === ownerAddress;
+        if (!isOwner) {
+            document.querySelector('[data-tab="mint"]').style.display = 'none';
+            document.querySelector('[data-tab="burn"]').style.display = 'none';
         }
     }
 
@@ -680,7 +721,7 @@
         setupVolumeInputValidation();
     });
 
-    function setupTabs() {
+        function setupTabs() {
         document.querySelectorAll('.tab').forEach(tab => {
             tab.addEventListener('click', () => {
                 document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
@@ -705,6 +746,39 @@
                 volumeHint.style.color = '#3498db';
             }
         });
+    }
+
+    async function testBackendConnection() {
+        const backendUrlInput = document.getElementById('backendUrl');
+        const backendUrlValue = backendUrlInput.value.trim();
+        const statusElement = document.getElementById('backendStatus');
+        const button = document.getElementById('testBackendButton');
+
+        button.textContent = 'Testando...';
+        button.disabled = true;
+        statusElement.textContent = 'Testando conexão com o backend...';
+        statusElement.className = 'oracle-status status-processing';
+
+        try {
+            const response = await fetch(`${backendUrlValue}/api/oracle-status`);
+            const data = await response.json();
+
+            if (data.success) {
+                statusElement.textContent = 'Backend conectado com sucesso!';
+                statusElement.className = 'oracle-status status-connected';
+                window.backendUrl = backendUrlValue;
+                await loadContractData();
+            } else {
+                throw new Error(data.error || 'Erro no backend');
+            }
+        } catch (error) {
+            statusElement.textContent = 'Erro ao conectar com backend: ' + error.message;
+            statusElement.className = 'oracle-status status-disconnected';
+            showError('Erro ao conectar com backend: ' + error.message);
+        } finally {
+            button.textContent = 'Testar Conexão com Backend';
+            button.disabled = false;
+        }
     }
 </script>
 </body>
