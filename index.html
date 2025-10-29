@@ -608,7 +608,7 @@
             const response = await fetch(`${backendUrl}/api/burn`, {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ from, amount })
+                body: JSON.stringify({ amount })
             });
             const data = await response.json();
             if (data.success) {
