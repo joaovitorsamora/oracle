@@ -507,7 +507,36 @@
     ];
 
     const contractAddress = "0xCC06dde625E977D266A78e8164776ADe30a81EF7";
-    const contractABI = [/* ABI completo como já está no seu código */];
+    const contractABI = [
+        {
+            inputs: [{ internalType: "uint256", name: "newVolume", type: "uint256" }],
+            name: "updateSearchVolume",
+            outputs: [],
+            stateMutability: "nonpayable",
+            type: "function"
+        },
+        {
+            inputs: [],
+            name: "currentSearchVolume",
+            outputs: [{ internalType: "uint256", name: "", type: "uint256" }],
+            stateMutability: "view",
+            type: "function"
+        },
+        {
+            inputs: [],
+            name: "getTokenValue",
+            outputs: [{ internalType: "uint256", name: "", type: "uint256" }],
+            stateMutability: "view",
+            type: "function"
+        },
+        {
+            inputs: [],
+            name: "totalSupply",
+            outputs: [{ internalType: "uint256", name: "", type: "uint256" }],
+            stateMutability: "view",
+            type: "function"
+        }
+    ];
 
     function showError(message) {
         const errorDiv = document.getElementById('errorMessage');
@@ -571,7 +600,7 @@
         if (parsedVolume === null || parsedVolume <= 0) return showError('Volume inválido.');
         if (!connected || !contract) return showError('Carteira não conectada.');
         try {
-            const tx = await contract.updateSearchVolume(parsedVolume);
+            const tx = await contract.updateSearchVolume(BigInt(parsedVolume));
             await tx.wait();
             showSuccess('Volume de buscas atualizado com sucesso!');
             await loadContractData();
